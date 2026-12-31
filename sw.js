@@ -1,8 +1,9 @@
-const CACHE_NAME = 'cc-f4204-nav-v3';
+const CACHE_NAME = 'cc-f4204-nav-v4';
 const ASSETS = [
   './',
   './index.html',
   './network.json',
+  './houses.json',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',

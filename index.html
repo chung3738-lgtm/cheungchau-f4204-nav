@@ -264,6 +264,26 @@
     .addr-opt-title { font-size: 13.5px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .addr-opt-sub { font-size: 11.5px; color: var(--muted); }
     .addr-opt-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--amber-bg); color: var(--amber); flex-shrink: 0; }
+
+    /* House / Door Number Labels */
+    .house-pin {
+      display: inline-block; padding: 0 3px; border-radius: 3px;
+      background: rgba(255, 255, 255, 0.92); color: #0f172a;
+      border: 1px solid rgba(15, 23, 42, 0.35);
+      font-size: 10px; font-weight: 700; line-height: 1.3;
+      white-space: nowrap; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+      font-variant-numeric: tabular-nums;
+      transform: translate(-50%, -50%);
+    }
+    .house-pin.named {
+      background: rgba(254, 243, 199, 0.95); border-color: rgba(180, 83, 9, 0.45); color: #78350f;
+    }
+    @media (prefers-color-scheme: dark) {
+      .house-pin { background: rgba(15, 23, 42, 0.88); color: #f8fafc; border-color: rgba(248, 250, 252, 0.35); }
+      .house-pin.named { background: rgba(120, 53, 15, 0.92); color: #fef3c7; border-color: rgba(251, 191, 36, 0.6); }
+    }
+    .house-pin:hover { background: #0284c7; color: #fff; border-color: #fff; z-index: 999; }
+    .house-hint { font-size: 11px; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -311,7 +331,11 @@
             <span class="legend-item"><span class="line-swatch" style="background:#dc2626;"></span>不可通過／樓梯</span>
             <span class="legend-item"><span class="line-swatch" style="background:#0284c7;"></span>建議路線</span>
           </div>
-          <button id="toggleBlockedBtn" type="button" class="pill" style="padding:3px 8px; font-size:11px;">隱藏紅線</button>
+          <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+            <span id="houseHint" class="house-hint"></span>
+            <button id="toggleHousesBtn" type="button" class="pill active-amber" style="padding:3px 8px; font-size:11px;">門牌號碼</button>
+            <button id="toggleBlockedBtn" type="button" class="pill" style="padding:3px 8px; font-size:11px;">隱藏紅線</button>
+          </div>
         </div>
       </div>
 
@@ -801,17 +825,96 @@
       showToast("已移除臨時路障標記");
     };
 
+    let houseLayer = null;
+    let housesData = []; // [lat, lon, door_no, street, building?]
+    let showHouses = true;
+
+    function houseDisplayName(h) {
+      const no = h[2] ? `${h[2]}號` : "";
+      const st = h[3] || "";
+      const extra = h[4] || "";
+      if (extra && st) return `${extra}（${st}${no}）`;
+      if (st && no) return `${st}${no}`;
+      return extra || no || "長洲門牌";
+    }
+
+    function drawHouses() {
+      if (!map || !houseLayer) return;
+      houseLayer.clearLayers();
+      const hintEl = document.getElementById("houseHint");
+      if (!showHouses || housesData.length === 0) {
+        if (hintEl) hintEl.textContent = "";
+        return;
+      }
+      const zoom = map.getZoom();
+      if (zoom < 17) {
+        if (hintEl) {
+          hintEl.innerHTML = `<button type="button" onclick="window.__zoomToHouses()" style="color:var(--route);text-decoration:underline;font-size:11px;font-weight:600;">放大顯示門牌</button>`;
+        }
+        return;
+      }
+      const b = map.getBounds();
+      let shown = 0;
+      const cap = zoom >= 18 ? 450 : 220;
+      for (let i = 0; i < housesData.length; i++) {
+        const h = housesData[i];
+        const lat = h[0], lon = h[1];
+        if (!b.contains([lat, lon])) continue;
+        // Skip already-dense nameless labels slightly at zoom 17
+        const doorNo = h[2];
+        const extra = h[4] || "";
+        const label = doorNo || (zoom >= 18 && extra ? extra.slice(0, 4) : "");
+        if (!label) continue;
+        if (shown >= cap) break;
+        shown++;
+        const isNamedOnly = !doorNo && !!extra;
+        const icon = L.divIcon({
+          className: "",
+          html: `<div class="house-pin ${isNamedOnly ? "named" : ""}">${esc(label)}</div>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0]
+        });
+        const fullTitle = houseDisplayName(h);
+        L.marker([lat, lon], { icon, zIndexOffset: 250 })
+          .bindPopup(`
+            <div style="min-width:165px;line-height:1.45;font-size:12.5px;">
+              <strong>${esc(fullTitle)}</strong><br/>
+              <span style="color:#64748b;font-size:11px;">長洲官方門牌 (${lat.toFixed(5)}, ${lon.toFixed(5)})</span><br/>
+              <button type="button" onclick="window.__routeToHouse(${i})" style="margin-top:6px;padding:5px 10px;background:#0284c7;color:#fff;border:0;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;">設為終點並規劃路線 →</button>
+            </div>
+          `)
+          .addTo(houseLayer);
+      }
+      if (hintEl) hintEl.textContent = shown > 0 ? `顯示 ${shown} 個門牌` : "";
+    }
+
+    window.__zoomToHouses = function () {
+      if (!map) return;
+      if (destPt) map.setView([destPt.lat, destPt.lon], 18, { animate: true });
+      else map.setZoom(18, { animate: true });
+    };
+
+    window.__routeToHouse = function (idx) {
+      const h = housesData[idx];
+      if (!h) return;
+      map.closePopup();
+      applySearchedDest({ name: houseDisplayName(h), lat: h[0], lon: h[1] });
+    };
+
     // ============ MAP & UI INIT ============
     function initMap() {
-      map = L.map("map", { zoomControl: true }).setView([22.2088, 114.0282], 16);
+      map = L.map("map", { zoomControl: true, maxZoom: 20 }).setView([22.2088, 114.0282], 16);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap | 長洲 F4204 輔助導航"
+        maxNativeZoom: 19,
+        maxZoom: 20,
+        attribution: "&copy; OpenStreetMap | 門牌：數字政策辦公室 | 長洲 F4204"
       }).addTo(map);
       roadLayer = L.layerGroup().addTo(map);
+      houseLayer = L.layerGroup().addTo(map);
       routeLayer = L.layerGroup().addTo(map);
       blockLayer = L.layerGroup().addTo(map);
       pinLayer = L.layerGroup().addTo(map);
+      map.on("moveend zoomend", drawHouses);
 
       map.on("click", (evt) => {
         if (!network) return;
@@ -882,6 +985,18 @@
       showBlocked = !showBlocked;
       e.currentTarget.textContent = showBlocked ? "隱藏紅線" : "顯示紅線";
       drawNetwork();
+    });
+
+    document.getElementById("toggleHousesBtn").addEventListener("click", (e) => {
+      showHouses = !showHouses;
+      e.currentTarget.classList.toggle("active-amber", showHouses);
+      if (showHouses && map && map.getZoom() < 17) {
+        map.setZoom(18, { animate: true });
+        showToast("已放大至街道級別顯示門牌號碼");
+      } else {
+        drawHouses();
+        showToast(showHouses ? "已顯示門牌號碼" : "已隱藏門牌號碼");
+      }
     });
 
     document.querySelectorAll("[data-mapmode]").forEach(btn => {
@@ -1130,6 +1245,16 @@
         drawNetwork();
         drawBlocks();
         computeRoute();
+
+        // Load official 1,975 Cheung Chau house numbers
+        try {
+          const hResp = await fetch("./houses.json");
+          if (hResp.ok) {
+            const hJson = await hResp.json();
+            housesData = Array.isArray(hJson.houses) ? hJson.houses : [];
+            drawHouses();
+          }
+        } catch (e) {}
       } catch (e) {
         showToast("載入長洲地圖數據失敗");
       }
