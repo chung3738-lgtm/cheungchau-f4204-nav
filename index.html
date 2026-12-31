@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#dc2626" />
+  <meta name="theme-color" content="#0284c7" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="長洲導航" />
-  <title>長洲 F 4204 導航地圖 — 可通行路段及雜物評估</title>
+  <title>長洲門牌步行導航 — 1,975 個官方門牌 + GPS 帶路</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="./icon-192.png" />
@@ -16,20 +16,18 @@
   <style>
     :root {
       color-scheme: light dark;
-      --bg: #f6f7f9;
+      --bg: #f6f8fa;
       --card: #ffffff;
       --subtle: #f1f5f9;
       --border: #e2e8f0;
       --fg: #0f172a;
       --muted: #64748b;
-      --red: #dc2626;
-      --red-bg: rgba(220, 38, 38, 0.12);
+      --blue: #0284c7;
+      --blue-bg: rgba(2, 132, 199, 0.12);
       --green: #16a34a;
-      --green-bg: rgba(22, 163, 74, 0.13);
       --amber: #d97706;
       --amber-bg: rgba(245, 158, 11, 0.16);
-      --route: #0284c7;
-      --shadow: 0 2px 12px rgba(15, 23, 42, 0.08);
+      --shadow: 0 2px 14px rgba(15, 23, 42, 0.08);
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -39,16 +37,14 @@
         --border: #25334a;
         --fg: #f1f5f9;
         --muted: #94a3b8;
-        --red: #f87171;
-        --red-bg: rgba(248, 113, 113, 0.16);
+        --blue: #38bdf8;
+        --blue-bg: rgba(56, 189, 248, 0.16);
         --green: #4ade80;
-        --green-bg: rgba(74, 222, 128, 0.15);
         --amber: #fbbf24;
         --amber-bg: rgba(251, 191, 36, 0.16);
-        --route: #38bdf8;
         --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
       }
-      .leaflet-tile-pane { filter: brightness(0.85) contrast(1.06) invert(0.92) hue-rotate(180deg); }
+      .leaflet-tile-pane { filter: brightness(0.86) contrast(1.06) invert(0.92) hue-rotate(180deg); }
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -58,395 +54,289 @@
       font-size: 14px; line-height: 1.45; overflow-x: hidden; max-width: 100%;
       -webkit-tap-highlight-color: transparent;
     }
-    button, input, select { font: inherit; color: inherit; background: transparent; border: 0; }
+    button, input { font: inherit; color: inherit; background: transparent; border: 0; }
     button { cursor: pointer; }
     a { color: inherit; text-decoration: none; }
 
+    /* Sticky Topbar + Search */
     .topbar {
       position: sticky; top: 0; z-index: 40;
-      background: color-mix(in srgb, var(--card) 94%, transparent);
+      background: color-mix(in srgb, var(--card) 95%, transparent);
       backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
       padding-top: env(safe-area-inset-top);
     }
     .topbar-inner {
-      max-width: 1280px; margin: 0 auto; padding: 9px 12px;
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      max-width: 1200px; margin: 0 auto; padding: 9px 12px;
+      display: flex; flex-direction: column; gap: 8px;
     }
+    .head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .brand-badge {
-      width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
-      background: #dc2626; border: 2px solid #facc15; color: #fff;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      font-weight: 900; font-size: 10.5px; line-height: 1.05;
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+      background: #0284c7; color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
     }
-    .brand-title { font-size: 15.5px; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-title { font-size: 15.5px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
     .brand-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .spec-pill {
-      display: none; font-size: 11.5px; font-weight: 600; padding: 4px 10px;
-      border-radius: 999px; background: var(--red-bg); color: var(--red); white-space: nowrap;
-    }
-    @media (min-width: 640px) { .spec-pill { display: inline-flex; } }
 
+    .gps-pill {
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--subtle); color: var(--fg);
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .gps-pill.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .gps-dot-ind { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .gps-pill.active .gps-dot-ind { background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,0.35); }
+
+    .search-box {
+      position: relative; background: var(--bg); border: 1.5px solid var(--border);
+      border-radius: 12px; display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 8px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .search-box:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-bg); }
+    .search-input {
+      flex: 1; min-width: 0; padding: 7px 4px; font-size: 14.5px; outline: none;
+    }
+    .clear-btn {
+      width: 26px; height: 26px; border-radius: 50%; display: none;
+      align-items: center; justify-content: center; color: var(--muted); font-size: 17px; flex-shrink: 0;
+    }
+    .clear-btn:hover { background: var(--subtle); color: var(--fg); }
+    .go-btn {
+      background: var(--blue); color: #fff; font-weight: 800; font-size: 13px;
+      padding: 8px 13px; border-radius: 9px; white-space: nowrap; flex-shrink: 0;
+    }
+    .go-btn:disabled { opacity: 0.6; cursor: wait; }
+
+    .suggest-list {
+      position: absolute; left: 0; right: 0; top: calc(100% + 5px); z-index: 950;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: 0 14px 30px rgba(0,0,0,0.25); max-height: 290px; overflow-y: auto; display: none;
+    }
+    .suggest-item {
+      width: 100%; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .suggest-item:last-child { border-bottom: 0; }
+    .suggest-item:hover, .suggest-item:focus { background: var(--subtle); outline: none; }
+    .suggest-title { font-size: 13.5px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+    .suggest-sub { font-size: 11.5px; color: var(--muted); }
+    .suggest-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--amber-bg); color: var(--amber); flex-shrink: 0; }
+
+    /* Layout */
     .shell {
-      max-width: 1280px; margin: 0 auto;
+      max-width: 1200px; margin: 0 auto;
       padding: 10px 10px max(24px, calc(16px + env(safe-area-inset-bottom)));
       display: grid; grid-template-columns: 1fr; gap: 10px;
     }
     @media (min-width: 960px) {
-      .shell { grid-template-columns: 400px 1fr; gap: 14px; padding: 14px; align-items: start; }
-      .map-col { position: sticky; top: 72px; }
+      .shell { grid-template-columns: 1fr 360px; gap: 14px; padding: 14px; align-items: start; }
+      .side-col { position: sticky; top: 118px; }
     }
-    .panel-col, .map-col { min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
+    .map-col, .side-col { min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
 
     .card {
       background: var(--card); border: 1px solid var(--border);
-      border-radius: 14px; box-shadow: var(--shadow); padding: 12px 13px;
-      min-width: 0; max-width: 100%;
+      border-radius: 14px; box-shadow: var(--shadow); padding: 12px 13px; min-width: 0;
     }
-    .map-card { padding: 0; overflow: hidden; }
-    #map { width: 100%; height: 420px; z-index: 1; background: var(--subtle); }
+    .map-card { padding: 0; overflow: hidden; position: relative; }
+    #map { width: 100%; height: 470px; z-index: 1; background: var(--subtle); }
     @media (min-width: 960px) {
-      #map { height: calc(100vh - 140px); min-height: 540px; }
+      #map { height: calc(100vh - 180px); min-height: 520px; }
     }
-    .map-legend {
-      padding: 8px 11px; border-top: 1px solid var(--border);
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 6px 12px; font-size: 11.5px; color: var(--muted);
-    }
-    .legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-    .line-swatch { width: 16px; height: 4px; border-radius: 99px; display: inline-block; }
 
-    .sec-title { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .select-box {
-      width: 100%; padding: 9px 10px; border-radius: 10px;
-      border: 1px solid var(--border); background: var(--bg);
-      font-size: 13.5px; outline: none;
+    /* Floating map controls */
+    .map-fab-group {
+      position: absolute; right: 10px; bottom: 52px; z-index: 500;
+      display: flex; flex-direction: column; gap: 7px;
     }
-    .select-box:focus { border-color: var(--route); }
+    .map-fab {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: var(--card); border: 1px solid var(--border);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--fg); font-size: 16px; font-weight: 700;
+    }
+    .map-fab.active { background: var(--blue); color: #fff; border-color: var(--blue); }
 
-    .pill-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .map-footer {
+      padding: 7px 11px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; font-size: 11.5px; color: var(--muted); flex-wrap: wrap;
+    }
     .pill {
-      padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
       border: 1px solid var(--border); background: var(--subtle); color: var(--fg);
-      transition: all 0.14s ease; white-space: nowrap;
+      white-space: nowrap;
     }
-    .pill.active { background: var(--route); color: #fff; border-color: var(--route); }
-    .pill.active-red { background: #dc2626; color: #fff; border-color: #dc2626; }
     .pill.active-amber { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
 
-    .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-    .mode-btn {
-      padding: 7px 6px; border-radius: 10px; font-size: 12px; font-weight: 600;
-      border: 1px solid var(--border); background: var(--subtle); text-align: center;
-      transition: all 0.14s ease;
+    /* Route summary */
+    .route-card { border-left: 4px solid var(--blue); display: flex; flex-direction: column; gap: 8px; }
+    .route-dest { font-size: 15px; font-weight: 800; line-height: 1.25; }
+    .route-big-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .route-big { font-size: 26px; font-weight: 900; color: var(--blue); font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .route-dist { font-size: 14px; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
+    .route-note { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .status-banner {
+      padding: 7px 10px; border-radius: 9px; background: var(--blue-bg); color: var(--fg);
+      font-size: 12px; line-height: 1.4; display: none;
     }
-    .mode-btn.active { background: #dc2626; color: #fff; border-color: #dc2626; }
-
-    .range-row { display: flex; align-items: center; gap: 10px; }
-    .range-row input[type="range"] { flex: 1; accent-color: #f59e0b; }
-    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-
-    .toggle-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 7px 10px; border-radius: 10px; background: var(--subtle); font-size: 12.5px;
-    }
-    .switch { position: relative; width: 38px; height: 22px; flex-shrink: 0; }
-    .switch input { opacity: 0; width: 0; height: 0; }
-    .slider { position: absolute; inset: 0; background: var(--border); border-radius: 999px; cursor: pointer; transition: 0.2s; }
-    .slider::before {
-      content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px;
-      background: #fff; border-radius: 50%; transition: 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.25);
-    }
-    .switch input:checked + .slider { background: #16a34a; }
-    .switch input:checked + .slider::before { transform: translateX(16px); }
-
-    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .stat-box { padding: 8px 6px; border-radius: 10px; text-align: center; background: var(--subtle); }
-    .stat-num { font-size: 17px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-    .stat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
-
-    .route-card { border-left: 4px solid var(--route); display: flex; flex-direction: column; gap: 7px; }
-    .route-metrics { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
-    .route-big { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--route); }
-    .badge {
-      display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600;
-      padding: 2px 8px; border-radius: 999px;
-    }
-    .badge-ok { background: var(--green-bg); color: var(--green); }
-    .badge-tight { background: var(--amber-bg); color: var(--amber); }
-    .badge-bad { background: var(--red-bg); color: var(--red); }
-
-    .warn-box {
-      padding: 8px 10px; border-radius: 10px; background: var(--amber-bg); color: var(--fg);
-      font-size: 12px; line-height: 1.45; border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent);
-    }
-    .err-box {
-      padding: 8px 10px; border-radius: 10px; background: var(--red-bg); color: var(--fg);
-      font-size: 12px; line-height: 1.45; border: 1px solid color-mix(in srgb, var(--red) 45%, transparent);
-    }
-
-    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
     .btn {
-      flex: 1; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 700;
+      padding: 10px 10px; border-radius: 10px; font-size: 13px; font-weight: 700;
       display: inline-flex; align-items: center; justify-content: center; gap: 5px;
       border: 1px solid var(--border); background: var(--subtle); color: var(--fg);
       white-space: nowrap;
     }
-    .btn-primary { background: var(--route); color: #fff; border-color: var(--route); }
+    .btn-primary { background: var(--blue); color: #fff; border-color: var(--blue); }
     .btn-green { background: #16a34a; color: #fff; border-color: #16a34a; }
 
-    .disclaimer { font-size: 11.5px; color: var(--muted); line-height: 1.5; padding: 2px 4px; }
-
-    /* Markers */
-    .pin-label {
-      padding: 3px 7px; border-radius: 999px; font-weight: 800; font-size: 11.5px;
-      white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.35); border: 2px solid #fff;
+    .chip-strip { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip {
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--subtle); color: var(--fg);
+      white-space: nowrap;
     }
-    .pin-start { background: #dc2626; color: #fff; }
-    .pin-end { background: #0284c7; color: #fff; }
-    .pin-drop { background: #7c3aed; color: #fff; }
-    .pin-block {
-      width: 24px; height: 24px; border-radius: 50%; background: #111827; color: #facc15;
-      border: 2px solid #facc15; display: flex; align-items: center; justify-content: center;
-      font-size: 13px; font-weight: 900; box-shadow: 0 2px 6px rgba(0,0,0,0.4);
-    }
-
-    .toast {
-      position: fixed; left: 50%; bottom: max(18px, calc(10px + env(safe-area-inset-bottom)));
-      transform: translateX(-50%); z-index: 100;
-      background: #0f172a; color: #f8fafc; border: 1px solid #334155;
-      padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
-      box-shadow: 0 8px 22px rgba(0,0,0,0.35); display: none; white-space: nowrap;
-    }
-
-    /* Address Search Bar */
-    .addr-shell {
-      max-width: 1280px; margin: 0 auto; padding: 10px 10px 0;
-    }
-    @media (min-width: 960px) {
-      .addr-shell { padding: 12px 14px 0; }
-    }
-    .addr-card {
-      position: relative; background: var(--card); border: 1.5px solid var(--border);
-      border-radius: 14px; padding: 8px; box-shadow: var(--shadow);
-      display: flex; gap: 7px; align-items: center;
-    }
-    .addr-card:focus-within { border-color: var(--route); box-shadow: 0 0 0 3px color-mix(in srgb, var(--route) 18%, transparent); }
-    .addr-input-wrap { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
-    .addr-icon { position: absolute; left: 9px; color: var(--muted); display: flex; pointer-events: none; }
-    .addr-input {
-      width: 100%; padding: 8px 30px 8px 32px; font-size: 14.5px; outline: none;
-      background: transparent; color: var(--fg);
-    }
-    .addr-clear {
-      position: absolute; right: 2px; width: 26px; height: 26px; border-radius: 999px;
-      display: none; align-items: center; justify-content: center; color: var(--muted); font-size: 17px;
-    }
-    .addr-clear:hover { background: var(--subtle); color: var(--fg); }
-    .addr-go {
-      padding: 9px 14px; border-radius: 10px; font-size: 13.5px; font-weight: 800;
-      background: var(--route); color: #fff; white-space: nowrap; flex-shrink: 0;
-    }
-    .addr-go:disabled { opacity: 0.6; cursor: wait; }
-    .addr-suggest {
-      position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 950;
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.25); max-height: 290px; overflow-y: auto;
-      display: none;
-    }
-    .addr-opt {
-      width: 100%; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border);
-      display: flex; flex-direction: column; gap: 2px;
-    }
-    .addr-opt:last-child { border-bottom: 0; }
-    .addr-opt:hover, .addr-opt:focus { background: var(--subtle); outline: none; }
-    .addr-opt-title { font-size: 13.5px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .addr-opt-sub { font-size: 11.5px; color: var(--muted); }
-    .addr-opt-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--amber-bg); color: var(--amber); flex-shrink: 0; }
+    .chip:hover { border-color: var(--blue); }
 
     /* House / Door Number Labels */
     .house-pin {
-      display: inline-block; padding: 0 3px; border-radius: 3px;
-      background: rgba(255, 255, 255, 0.92); color: #0f172a;
+      display: inline-block; padding: 0 3.5px; border-radius: 3px;
+      background: rgba(255, 255, 255, 0.94); color: #0f172a;
       border: 1px solid rgba(15, 23, 42, 0.35);
       font-size: 10px; font-weight: 700; line-height: 1.3;
-      white-space: nowrap; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+      white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.16);
       font-variant-numeric: tabular-nums;
       transform: translate(-50%, -50%);
     }
     .house-pin.named {
-      background: rgba(254, 243, 199, 0.95); border-color: rgba(180, 83, 9, 0.45); color: #78350f;
+      background: rgba(254, 243, 199, 0.96); border-color: rgba(180, 83, 9, 0.45); color: #78350f;
     }
     @media (prefers-color-scheme: dark) {
-      .house-pin { background: rgba(15, 23, 42, 0.88); color: #f8fafc; border-color: rgba(248, 250, 252, 0.35); }
+      .house-pin { background: rgba(15, 23, 42, 0.9); color: #f8fafc; border-color: rgba(248, 250, 252, 0.35); }
       .house-pin.named { background: rgba(120, 53, 15, 0.92); color: #fef3c7; border-color: rgba(251, 191, 36, 0.6); }
     }
-    .house-pin:hover { background: #0284c7; color: #fff; border-color: #fff; z-index: 999; }
-    .house-hint { font-size: 11px; color: var(--muted); }
+    .house-pin:hover { background: #0284c7; color: #fff; border-color: #fff; }
+
+    /* Live GPS Pulsing Dot */
+    .user-dot-wrap { position: relative; width: 22px; height: 22px; }
+    .user-pulse {
+      position: absolute; inset: -6px; border-radius: 50%;
+      background: rgba(14, 165, 233, 0.32); animation: pulse 2s ease-out infinite;
+    }
+    .user-dot {
+      position: relative; width: 22px; height: 22px; border-radius: 50%;
+      background: #0ea5e9; border: 3.5px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    }
+    @keyframes pulse {
+      0% { transform: scale(0.7); opacity: 0.9; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
+
+    .dest-pin {
+      padding: 3px 8px; border-radius: 999px; font-weight: 800; font-size: 11.5px;
+      background: #e11d48; color: #fff; border: 2px solid #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35); white-space: nowrap;
+    }
+    .start-pin {
+      padding: 3px 7px; border-radius: 999px; font-weight: 800; font-size: 11px;
+      background: #0284c7; color: #fff; border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3); white-space: nowrap;
+    }
+
+    .toast {
+      position: fixed; left: 50%; bottom: max(18px, calc(12px + env(safe-area-inset-bottom)));
+      transform: translateX(-50%); z-index: 1000;
+      background: #0f172a; color: #f8fafc; border: 1px solid #334155;
+      padding: 9px 15px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      box-shadow: 0 8px 22px rgba(0,0,0,0.35); display: none; white-space: nowrap;
+    }
+    .footer-note { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.5; padding: 2px 6px; }
   </style>
 </head>
 <body>
 
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand">
-        <div class="brand-badge" aria-hidden="true">
-          <span>CC</span>
-          <span style="color:#facc15;">LSA</span>
+      <div class="head-row">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+          </div>
+          <div style="min-width:0;">
+            <div class="brand-title">長洲門牌步行導航</div>
+            <div class="brand-sub">輸入門牌或點地圖 · 我定位帶你行</div>
+          </div>
         </div>
-        <div style="min-width:0;">
-          <div class="brand-title">長洲 F 4204 導航地圖</div>
-          <div class="brand-sub">Peugeot Rifter/Partner · 含居民雜物收窄評估</div>
-        </div>
+        <button id="gpsToggleBtn" type="button" class="gps-pill" aria-label="開啟或跟隨我定位">
+          <span class="gps-dot-ind"></span>
+          <span id="gpsBtnText">我定位</span>
+        </button>
       </div>
-      <span class="spec-pill">車闊 2.11m（摺鏡 1.92m）· 長 4.40m</span>
+
+      <div class="search-box" id="searchBox">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="color:var(--muted);flex-shrink:0;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="addrInput" type="search" class="search-input" autocomplete="off" placeholder="輸入長洲地址、門牌或屋名（例：大新街 45 號）" />
+        <button id="clearBtn" type="button" class="clear-btn" aria-label="清除">×</button>
+        <button id="goBtn" type="button" class="go-btn">帶我行</button>
+        <div id="suggestList" class="suggest-list" role="listbox"></div>
+      </div>
     </div>
   </header>
 
-  <!-- Prominent Address Search Bar -->
-  <div class="addr-shell">
-    <div class="addr-card" id="addrCard">
-      <div class="addr-input-wrap">
-        <span class="addr-icon" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        </span>
-        <input id="addrInput" type="search" class="addr-input" autocomplete="off" placeholder="輸入長洲地址、大廈或街名（例：大新街 45 號）" />
-        <button id="addrClearBtn" type="button" class="addr-clear" aria-label="清除地址">×</button>
-      </div>
-      <button id="addrGoBtn" type="button" class="addr-go">規劃路線</button>
-      <div id="addrSuggest" class="addr-suggest" role="listbox"></div>
-    </div>
-  </div>
-
   <main class="shell">
-    <!-- Map first on mobile so driver immediately sees the island -->
+    <!-- Map Column -->
     <div class="map-col">
       <div class="card map-card">
         <div id="map"></div>
-        <div class="map-legend">
-          <div style="display:flex; flex-wrap:wrap; gap:10px;">
-            <span class="legend-item"><span class="line-swatch" style="background:#16a34a;"></span>可通過</span>
-            <span class="legend-item"><span class="line-swatch" style="background:#f59e0b;"></span>窄位／小心雜物</span>
-            <span class="legend-item"><span class="line-swatch" style="background:#dc2626;"></span>不可通過／樓梯</span>
-            <span class="legend-item"><span class="line-swatch" style="background:#0284c7;"></span>建議路線</span>
-          </div>
-          <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
-            <span id="houseHint" class="house-hint"></span>
-            <button id="toggleHousesBtn" type="button" class="pill active-amber" style="padding:3px 8px; font-size:11px;">門牌號碼</button>
-            <button id="toggleBlockedBtn" type="button" class="pill" style="padding:3px 8px; font-size:11px;">隱藏紅線</button>
-          </div>
+        <!-- Floating quick buttons on map -->
+        <div class="map-fab-group">
+          <button id="fabLocateBtn" type="button" class="map-fab" title="定位去我目前位置" aria-label="定位去我目前位置">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="7"/></svg>
+          </button>
+          <button id="fabZoomHouseBtn" type="button" class="map-fab" title="放大睇門牌號碼" aria-label="放大睇門牌號碼" style="font-size:11px;font-weight:800;">門牌</button>
         </div>
-      </div>
-
-      <!-- Tap mode switcher right below map -->
-      <div class="card" style="padding:9px 10px;">
-        <div class="sec-title" style="margin-bottom:5px;">
-          <span>點按地圖動作</span>
-          <button id="clearBlocksBtn" type="button" style="font-size:11.5px; color:var(--red); font-weight:600; display:none;">清除路障 (<span id="blockCount">0</span>)</button>
-        </div>
-        <div class="mode-grid">
-          <button type="button" class="mode-btn active" data-mapmode="dest">設目的地</button>
-          <button type="button" class="mode-btn" data-mapmode="start">設起點</button>
-          <button type="button" class="mode-btn" data-mapmode="block">🚧 標記雜物</button>
+        <div class="map-footer">
+          <span id="houseStatus">放大地圖可顯示 1,975 個門牌號碼</span>
+          <button id="toggleHousesBtn" type="button" class="pill active-amber">門牌號碼：開</button>
         </div>
       </div>
     </div>
 
-    <!-- Controls & Route Summary -->
-    <div class="panel-col">
-
-      <!-- Route Result Card -->
-      <section class="card route-card" id="routeCard">
-        <div class="sec-title" style="margin-bottom:0;">
-          <span>建議行車路線</span>
-          <span id="routeBadge" class="badge badge-ok">計算中…</span>
+    <!-- Side / Bottom Info Column -->
+    <div class="side-col">
+      <section class="card route-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span style="font-size:12px; color:var(--muted); font-weight:700;">步行路線指引</span>
+          <span id="startBadge" style="font-size:11.5px; color:var(--blue); font-weight:600;">起點：長洲碼頭</span>
         </div>
-        <div id="routeMetrics" class="route-metrics">
-          <span class="route-big">—</span>
+        <div id="routeDest" class="route-dest">請輸入地址，或點按地圖門牌</div>
+        <div class="route-big-row">
+          <span id="routeTime" class="route-big">—</span>
+          <span id="routeDist" class="route-dist"></span>
         </div>
-        <div id="routeDetails" style="font-size:12.5px; color:var(--muted);"></div>
-        <div id="routeWarnings" style="display:flex; flex-direction:column; gap:6px;"></div>
-        <div class="btn-row" style="padding-top:2px;">
-          <button id="gpsStartBtn" type="button" class="btn">GPS 設起點</button>
-          <a id="gmapsDestBtn" href="#" target="_blank" rel="noopener" class="btn btn-green">Google Maps 終點</a>
-        </div>
-      </section>
-
-      <!-- Start / Dest Selectors -->
-      <section class="card" style="display:flex; flex-direction:column; gap:9px;">
-        <div>
-          <div class="sec-title">起點（出發位置）</div>
-          <select id="startSelect" class="select-box"></select>
-        </div>
-        <div>
-          <div class="sec-title">
-            <span>目的地（可選地標或直接點地圖）</span>
-          </div>
-          <select id="destSelect" class="select-box"></select>
+        <div id="gpsBanner" class="status-banner"></div>
+        <div id="routeStreets" class="route-note"></div>
+        <div class="btn-row">
+          <button id="followBtn" type="button" class="btn btn-primary">跟隨定位帶行</button>
+          <a id="gmapsBtn" href="https://www.google.com/maps/" target="_blank" rel="noopener" class="btn btn-green">Google Maps 步行</a>
         </div>
       </section>
 
-      <!-- Clutter Simulation & Mirror Fold -->
-      <section class="card" style="display:flex; flex-direction:column; gap:9px;">
-        <div class="sec-title" style="margin-bottom:0;">
-          <span>當地居民雜物／收窄模擬</span>
-          <span id="clutterVal" class="mono" style="color:var(--amber); font-weight:800;">常見雜物 (100%)</span>
-        </div>
-        <div class="pill-row" id="clutterPresets">
-          <button type="button" class="pill" data-cf="0">無雜物</button>
-          <button type="button" class="pill" data-cf="0.5">輕微</button>
-          <button type="button" class="pill active-amber" data-cf="1">常見雜物</button>
-          <button type="button" class="pill" data-cf="1.5">假日擠迫</button>
-        </div>
-        <div class="range-row">
-          <span style="font-size:11.5px; color:var(--muted);">0%</span>
-          <input id="clutterSlider" type="range" min="0" max="180" step="10" value="100" />
-          <span style="font-size:11.5px; color:var(--muted);">180%</span>
-        </div>
-
-        <label class="toggle-row" for="foldMirrorsToggle">
-          <span>
-            <strong style="font-size:12.5px;">摺起側鏡模式</strong>
-            <span style="display:block; font-size:11px; color:var(--muted);">車闊由 2.11m 減至 1.92m（窄街慢駛睇位用）</span>
-          </span>
-          <span class="switch">
-            <input id="foldMirrorsToggle" type="checkbox" />
-            <span class="slider"></span>
-          </span>
-        </label>
-
-        <div class="stat-grid">
-          <div class="stat-box">
-            <div class="stat-num" id="cntOk" style="color:var(--green);">—</div>
-            <div class="stat-lbl">可通過段數</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-num" id="cntTight" style="color:var(--amber);">—</div>
-            <div class="stat-lbl">窄位／警戒段</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-num" id="cntBad" style="color:var(--red);">—</div>
-            <div class="stat-lbl">無法通過段</div>
-          </div>
-        </div>
+      <section class="card" style="display:flex; flex-direction:column; gap:8px;">
+        <div style="font-size:12px; font-weight:700; color:var(--muted);">長洲熱門地點（一點即行）</div>
+        <div class="chip-strip" id="quickChips"></div>
       </section>
 
-      <!-- Vehicle Spec Reference -->
-      <section class="card" style="font-size:12px; display:flex; flex-direction:column; gap:5px;">
-        <div class="sec-title" style="margin-bottom:2px;">F 4204（CC-LSA）參考尺寸</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px 10px;">
-          <div>車型：<strong>Peugeot Rifter / Partner</strong></div>
-          <div>車長：<strong>4.40 m</strong>（L1 標準）</div>
-          <div>車闊（開鏡）：<strong>2.11 m</strong></div>
-          <div>車闊（摺鏡）：<strong>1.92 m</strong></div>
-          <div>車身（不計鏡）：<strong>1.85 m</strong></div>
-          <div>連頂燈車高：<strong>約 2.05 m</strong></div>
-        </div>
-      </section>
-
-      <div class="disclaimer">
-        ⚠️ <strong>重要說明</strong>：道路闊度基於 OpenStreetMap 街道與 687 座建築物輪廓間距估算，並按長洲各街市／舊區雜物習慣預留扣減，僅作<strong>路線評估參考</strong>，並非消防處官方核准緊急車輛通道（EVA）圖則。實際行車須視乎現場攤檔、手推車、停放單車、低垂帆布帳篷及棚架情況，窄位務必慢駛並由地面人員觀察指揮。
+      <div class="footer-note">
+        門牌數據：香港數字政策辦公室（1,975 個官方紀錄，可離線搜尋）<br/>
+        路線規劃：OpenStreetMap 長洲全島道路及行人徑網絡<br/>
+        提示：點按地圖任何門牌或空位，即時幫你畫好最短步行路線。
       </div>
     </div>
   </main>
@@ -458,36 +348,39 @@
   (function () {
     "use strict";
 
-    const STORAGE_KEY = "cc_f4204_nav_v1";
+    const PIER = { name: "長洲渡輪碼頭", lat: 22.208602, lon: 114.028341 };
+    const QUICK_PLACES = [
+      { name: "長洲碼頭", lat: 22.208602, lon: 114.028341 },
+      { name: "長洲醫院", lat: 22.208062, lon: 114.031515 },
+      { name: "東灣泳灘", lat: 22.210808, lon: 114.030140 },
+      { name: "觀音灣", lat: 22.207267, lon: 114.034207 },
+      { name: "北帝廟", lat: 22.212401, lon: 114.027922 },
+      { name: "市政大廈", lat: 22.206725, lon: 114.028293 },
+      { name: "長洲警署", lat: 22.208386, lon: 114.030428 },
+      { name: "大新街 45 號", lat: 22.20696, lon: 114.02879 },
+      { name: "長貴邨", lat: 22.213168, lon: 114.024851 },
+      { name: "雅寧苑", lat: 22.202734, lon: 114.027138 },
+      { name: "張保仔洞", lat: 22.200609, lon: 114.018042 }
+    ];
+
     let network = null;
+    let adj = [];
+    let housesData = [];
+    let streetIndex = [];
     let map = null;
-    let roadLayer = null;
+    let houseLayer = null;
     let routeLayer = null;
     let pinLayer = null;
-    let blockLayer = null;
+    let userLayer = null;
 
-    let mapMode = "dest"; // dest | start | block
-    let showBlocked = true;
-    let clutterFactor = 1.0;
-    let foldMirrors = false;
-    let startPt = null;
-    let destPt = null;
-    let customBlocks = []; // [{lat, lon, edgeIdx}]
-    let adj = []; // adjacency list
+    let showHouses = true;
+    let startPt = { ...PIER };
+    let destPt = { name: "長洲醫院", lat: 22.208062, lon: 114.031515 };
 
-    function loadSaved() {
-      try {
-        const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-        if (Array.isArray(s.customBlocks)) customBlocks = s.customBlocks;
-        if (typeof s.clutterFactor === "number") clutterFactor = s.clutterFactor;
-        if (typeof s.foldMirrors === "boolean") foldMirrors = s.foldMirrors;
-      } catch (e) {}
-    }
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ customBlocks, clutterFactor, foldMirrors }));
-      } catch (e) {}
-    }
+    // Live GPS state
+    let watchId = null;
+    let gpsPos = null; // {lat, lon, acc, inCC}
+    let followGps = false;
 
     function esc(s) {
       return String(s == null ? "" : s)
@@ -495,13 +388,21 @@
         .replace(/"/g, "&quot;");
     }
 
+    function inCheungChau(lat, lon) {
+      return lat >= 22.195 && lat <= 22.226 && lon >= 114.015 && lon <= 114.045;
+    }
+
     function distM(lat1, lon1, lat2, lon2) {
       const R = 6371000;
-      const toR = d => d * Math.PI / 180;
-      const p1 = toR(lat1), p2 = toR(lat2);
-      const dp = toR(lat2 - lat1), dl = toR(lon2 - lon1);
+      const r = d => d * Math.PI / 180;
+      const p1 = r(lat1), p2 = r(lat2);
+      const dp = r(lat2 - lat1), dl = r(lon2 - lon1);
       const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
       return 2 * R * Math.asin(Math.sqrt(a));
+    }
+
+    function fmtDist(m) {
+      return m < 1000 ? `${Math.round(m)} 米` : `${(m / 1000).toFixed(2)} 公里`;
     }
 
     let toastT = null;
@@ -510,324 +411,8 @@
       el.textContent = msg;
       el.style.display = "block";
       if (toastT) clearTimeout(toastT);
-      toastT = setTimeout(() => { el.style.display = "none"; }, 2300);
+      toastT = setTimeout(() => { el.style.display = "none"; }, 2400);
     }
-
-    // ============ PASSABILITY MODEL ============
-    function getBlockedEdgeSet() {
-      return new Set(customBlocks.map(b => b.edgeIdx));
-    }
-
-    // edge: [u, v, len, hw, rawW, clutterBase, name, note]
-    function evalEdge(edgeIdx, blockedSet) {
-      const e = network.edges[edgeIdx];
-      const hw = e[3];
-      const rawW = e[4];
-      const clutBase = e[5];
-      if (hw === "steps" || blockedSet.has(edgeIdx)) {
-        return { status: "blocked", effW: 0, reason: blockedSet.has(edgeIdx) ? "已標記臨時雜物／封路" : "樓梯無法行車" };
-      }
-      const vehW = foldMirrors ? 1.92 : 2.11;
-      const minPassW = foldMirrors ? 2.04 : 2.20; // bare minimum squeeze
-      const comfortW = vehW + 0.40; // ~20cm clearance each side
-      const effW = Math.max(0, rawW - clutterFactor * clutBase);
-
-      if (effW < minPassW) {
-        return { status: "blocked", effW, reason: `預估淨闊 ${effW.toFixed(2)}m，少於車身所需` };
-      }
-      if (effW < comfortW) {
-        return { status: "tight", effW, reason: `窄位（淨闊約 ${effW.toFixed(2)}m），需慢駛及觀察員睇位` };
-      }
-      return { status: "ok", effW, reason: "" };
-    }
-
-    function nearestNode(lat, lon, allowedSet) {
-      let best = -1, bestD = Infinity;
-      for (let i = 0; i < network.nodes.length; i++) {
-        if (allowedSet && !allowedSet.has(i)) continue;
-        const [nla, nlo] = network.nodes[i];
-        const d = distM(lat, lon, nla, nlo);
-        if (d < bestD) { bestD = d; best = i; }
-      }
-      return { nodeIdx: best, dist: bestD };
-    }
-
-    function nearestEdge(lat, lon) {
-      let best = -1, bestD = Infinity;
-      for (let i = 0; i < network.edges.length; i++) {
-        const e = network.edges[i];
-        const [la1, lo1] = network.nodes[e[0]];
-        const [la2, lo2] = network.nodes[e[1]];
-        const d = distM(lat, lon, (la1 + la2) / 2, (lo1 + lo2) / 2);
-        if (d < bestD) { bestD = d; best = i; }
-      }
-      return best;
-    }
-
-    // ============ DIJKSTRA ROUTING ============
-    function computeRoute() {
-      if (!network || !startPt || !destPt) return;
-      const blockedSet = getBlockedEdgeSet();
-
-      // Build list of nodes reachable by F4204 from start node
-      const startN = nearestNode(startPt.lat, startPt.lon, null).nodeIdx;
-      const destTargetN = nearestNode(destPt.lat, destPt.lon, null).nodeIdx;
-
-      // Also check closest passable node to start if start clicked inside an alley
-      const passableNodes = new Set();
-      for (let i = 0; i < network.edges.length; i++) {
-        const st = evalEdge(i, blockedSet).status;
-        if (st !== "blocked") {
-          passableNodes.add(network.edges[i][0]);
-          passableNodes.add(network.edges[i][1]);
-        }
-      }
-      const sNode = passableNodes.has(startN) ? startN : nearestNode(startPt.lat, startPt.lon, passableNodes).nodeIdx;
-      const dNode = passableNodes.has(destTargetN) ? destTargetN : nearestNode(destPt.lat, destPt.lon, passableNodes).nodeIdx;
-
-      const N = network.nodes.length;
-      const dist = new Float64Array(N).fill(Infinity);
-      const prevNode = new Int32Array(N).fill(-1);
-      const prevEdge = new Int32Array(N).fill(-1);
-      const visited = new Uint8Array(N);
-      dist[sNode] = 0;
-
-      // Simple binary-free min scan works blazingly fast for N=2696 (~1-3ms)
-      for (let iter = 0; iter < N; iter++) {
-        let u = -1, best = Infinity;
-        for (let i = 0; i < N; i++) {
-          if (!visited[i] && dist[i] < best) { best = dist[i]; u = i; }
-        }
-        if (u === -1) break;
-        visited[u] = 1;
-        const edges = adj[u];
-        for (let k = 0; k < edges.length; k++) {
-          const { to, edgeIdx } = edges[k];
-          if (visited[to]) continue;
-          const ev = evalEdge(edgeIdx, blockedSet);
-          if (ev.status === "blocked") continue;
-          const len = network.edges[edgeIdx][2];
-          // Slightly penalize tight/cluttered segments so wide EVA roads are preferred
-          const cost = ev.status === "tight" ? len * 1.9 + 18 : len;
-          if (dist[u] + cost < dist[to]) {
-            dist[to] = dist[u] + cost;
-            prevNode[to] = u;
-            prevEdge[to] = edgeIdx;
-          }
-        }
-      }
-
-      // If exact dNode unreachable (disconnected island), pick closest reachable node to destination!
-      let finalNode = dNode;
-      let unreachable = dist[dNode] === Infinity;
-      if (unreachable) {
-        let minD = Infinity;
-        for (let i = 0; i < N; i++) {
-          if (dist[i] < Infinity) {
-            const [la, lo] = network.nodes[i];
-            const dd = distM(destPt.lat, destPt.lon, la, lo);
-            if (dd < minD) { minD = dd; finalNode = i; }
-          }
-        }
-      }
-
-      // Reconstruct path
-      const pathNodes = [];
-      const pathEdges = [];
-      let cur = finalNode;
-      while (cur !== -1 && cur !== sNode) {
-        pathNodes.push(cur);
-        pathEdges.push(prevEdge[cur]);
-        cur = prevNode[cur];
-      }
-      pathNodes.push(sNode);
-      pathNodes.reverse();
-      pathEdges.reverse();
-
-      const [endLat, endLon] = network.nodes[finalNode];
-      const walkTail = distM(endLat, endLon, destPt.lat, destPt.lon);
-
-      drawRouteAndSummary(pathNodes, pathEdges, walkTail, blockedSet, endLat, endLon);
-    }
-
-    function drawRouteAndSummary(pathNodes, pathEdges, walkTail, blockedSet, endLat, endLon) {
-      routeLayer.clearLayers();
-      pinLayer.clearLayers();
-
-      let totalLen = 0;
-      let tightCount = 0;
-      let minEffW = 99;
-      let narrowestStreet = "";
-      const streetSet = [];
-      const streetNotes = new Set();
-
-      for (const ei of pathEdges) {
-        const e = network.edges[ei];
-        const ev = evalEdge(ei, blockedSet);
-        totalLen += e[2];
-        if (ev.status === "tight") tightCount++;
-        if (ev.effW < minEffW) {
-          minEffW = ev.effW;
-          narrowestStreet = e[6] || "無名路段";
-        }
-        if (e[6] && streetSet[streetSet.length - 1] !== e[6]) streetSet.push(e[6]);
-        if (e[7]) streetNotes.add(`${e[6] || "路段"}：${e[7]}`);
-      }
-
-      if (pathNodes.length >= 2) {
-        const latlngs = pathNodes.map(i => network.nodes[i]);
-        // Outer white casing for legibility
-        L.polyline(latlngs, { color: "#ffffff", weight: 9, opacity: 0.9, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
-        L.polyline(latlngs, { color: "#0284c7", weight: 5.5, opacity: 0.98, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
-      }
-
-      // Dashed walking tail if F4204 cannot reach the exact destination
-      if (walkTail > 25) {
-        L.polyline([[endLat, endLon], [destPt.lat, destPt.lon]], {
-          color: "#7c3aed", weight: 4, dashArray: "6 7", opacity: 0.95
-        }).addTo(routeLayer);
-        const dropIcon = L.divIcon({ className: "", html: `<div class="pin-label pin-drop">落車點</div>`, iconAnchor: [24, 12] });
-        L.marker([endLat, endLon], { icon: dropIcon, zIndexOffset: 650 }).addTo(pinLayer);
-      }
-
-      // Start & Dest Pins
-      const sIcon = L.divIcon({ className: "", html: `<div class="pin-label pin-start">起</div>`, iconAnchor: [14, 14] });
-      L.marker([startPt.lat, startPt.lon], { icon: sIcon, zIndexOffset: 800 }).bindPopup(`起點：${esc(startPt.name)}`).addTo(pinLayer);
-      const dIcon = L.divIcon({ className: "", html: `<div class="pin-label pin-end">終</div>`, iconAnchor: [14, 14] });
-      L.marker([destPt.lat, destPt.lon], { icon: dIcon, zIndexOffset: 820 }).bindPopup(`終點：${esc(destPt.name)}`).addTo(pinLayer);
-
-      // Fit full route once on first load
-      if (!window.__initialRouteFitted && pathNodes.length >= 2) {
-        window.__initialRouteFitted = true;
-        const b = L.latLngBounds(pathNodes.map(i => network.nodes[i]));
-        b.extend([startPt.lat, startPt.lon]);
-        b.extend([destPt.lat, destPt.lon]);
-        map.fitBounds(b, { padding: [38, 38], maxZoom: 16 });
-      }
-
-      // Update Summary Card
-      const driveMin = Math.max(1, Math.round(totalLen / (tightCount > 0 ? 180 : 280))); // ~11-17 km/h realistic Cheung Chau speed
-      const badgeEl = document.getElementById("routeBadge");
-      const metricsEl = document.getElementById("routeMetrics");
-      const detailsEl = document.getElementById("routeDetails");
-      const warnEl = document.getElementById("routeWarnings");
-
-      if (walkTail > 25) {
-        badgeEl.className = "badge badge-bad";
-        badgeEl.textContent = "終點需步行接駁";
-      } else if (tightCount > 0) {
-        badgeEl.className = "badge badge-tight";
-        badgeEl.textContent = `含 ${tightCount} 段窄位`;
-      } else {
-        badgeEl.className = "badge badge-ok";
-        badgeEl.textContent = "順暢可通";
-      }
-
-      const distLabel = totalLen < 1000 ? `${Math.round(totalLen)} 米` : `${(totalLen / 1000).toFixed(2)} 公里`;
-      metricsEl.innerHTML = `
-        <span class="route-big">${distLabel}</span>
-        <span style="font-size:13px; color:var(--muted); font-weight:600;">行車約 ${driveMin} 分鐘</span>
-        ${minEffW < 90 ? `<span class="mono" style="font-size:12px; color:var(--muted);">最窄約 ${minEffW.toFixed(2)}m（${esc(narrowestStreet)}）</span>` : ""}
-      `;
-
-      detailsEl.textContent = streetSet.length > 0
-        ? `途經：${streetSet.slice(0, 10).join(" → ")}${streetSet.length > 10 ? " …" : ""}`
-        : "已位於可到達點附近。";
-
-      const warns = [];
-      if (walkTail > 25) {
-        const wMin = Math.max(1, Math.round(walkTail / 65));
-        warns.push(`<div class="err-box">🚶 <strong>終點位於窄巷／樓梯或雜物阻擋區</strong>，F 4204 最近可停至紫色「落車點」（距離終點約 <strong>${Math.round(walkTail)} 米</strong>，步行約 ${wMin} 分鐘，建議帶備手推擔架／工具）。</div>`);
-      }
-      if (tightCount > 0) {
-        warns.push(`<div class="warn-box">⚠️ <strong>路線包含 ${tightCount} 段窄位／常見雜物路段</strong>（最窄：${esc(narrowestStreet)} 約 ${minEffW.toFixed(2)}m）。建議${foldMirrors ? "保持摺起側鏡" : "預早摺起側鏡"}，慢駛並安排觀察員睇位！</div>`);
-      }
-      if (streetNotes.size > 0) {
-        warns.push(`<div style="font-size:11.5px; color:var(--muted); line-height:1.45;">${[...streetNotes].slice(0, 3).map(esc).join("<br/>")}</div>`);
-      }
-      warnEl.innerHTML = warns.join("");
-
-      document.getElementById("gmapsDestBtn").href = `https://www.google.com/maps/search/?api=1&query=${destPt.lat},${destPt.lon}`;
-    }
-
-    // ============ DRAW ENTIRE ISLAND NETWORK ============
-    function drawNetwork() {
-      if (!roadLayer || !network) return;
-      roadLayer.clearLayers();
-      const blockedSet = getBlockedEdgeSet();
-
-      let ok = 0, tight = 0, bad = 0;
-      // Draw blocked first, then ok, then tight on top so warnings are visible
-      const drawQueue = [];
-      for (let i = 0; i < network.edges.length; i++) {
-        const e = network.edges[i];
-        const ev = evalEdge(i, blockedSet);
-        if (ev.status === "ok") ok++;
-        else if (ev.status === "tight") tight++;
-        else bad++;
-        drawQueue.push({ e, ev, i });
-      }
-
-      const order = { blocked: 0, ok: 1, tight: 2 };
-      drawQueue.sort((a, b) => order[a.ev.status] - order[b.ev.status]);
-
-      for (const { e, ev, i } of drawQueue) {
-        if (ev.status === "blocked" && !showBlocked) continue;
-        const p1 = network.nodes[e[0]], p2 = network.nodes[e[1]];
-        const color = ev.status === "ok" ? "#16a34a" : ev.status === "tight" ? "#f59e0b" : "#dc2626";
-        const weight = ev.status === "ok" ? 3.5 : ev.status === "tight" ? 4.2 : 2.1;
-        const opacity = ev.status === "blocked" ? 0.45 : 0.88;
-        const line = L.polyline([p1, p2], { color, weight, opacity, lineCap: "round" });
-        const statusLabel = ev.status === "ok" ? "🟢 可通過" : ev.status === "tight" ? "🟡 窄位／小心雜物" : "🔴 不可通過";
-        line.bindPopup(`
-          <div style="min-width:170px;line-height:1.45;font-size:12.5px;">
-            <strong>${esc(e[6] || "無名小路／通道")}</strong><br/>
-            <span>${statusLabel}</span><br/>
-            <span>原始估算闊度：${e[4].toFixed(2)}m</span><br/>
-            <span>雜物扣減後：<strong>${ev.effW.toFixed(2)}m</strong></span>
-            ${e[7] ? `<div style="margin-top:4px;color:#b45309;">提示：${esc(e[7])}</div>` : ""}
-          </div>
-        `);
-        line.addTo(roadLayer);
-      }
-
-      document.getElementById("cntOk").textContent = ok.toLocaleString();
-      document.getElementById("cntTight").textContent = tight.toLocaleString();
-      document.getElementById("cntBad").textContent = bad.toLocaleString();
-    }
-
-    function drawBlocks() {
-      blockLayer.clearLayers();
-      for (let i = 0; i < customBlocks.length; i++) {
-        const b = customBlocks[i];
-        const ic = L.divIcon({ className: "", html: `<div class="pin-block">!</div>`, iconSize: [24, 24], iconAnchor: [12, 12] });
-        const m = L.marker([b.lat, b.lon], { icon: ic, zIndexOffset: 900 });
-        m.bindPopup(`
-          <div style="font-size:12.5px;">
-            <strong>🚧 臨時雜物／封路標記</strong><br/>
-            <span style="color:#64748b;">已自動將此路段排除於路線外</span><br/>
-            <button type="button" onclick="window.__removeBlock(${i})" style="margin-top:6px;padding:4px 9px;background:#dc2626;color:#fff;border:0;border-radius:6px;cursor:pointer;font-size:12px;">移除此標記</button>
-          </div>
-        `);
-        m.addTo(blockLayer);
-      }
-      document.getElementById("blockCount").textContent = customBlocks.length;
-      document.getElementById("clearBlocksBtn").style.display = customBlocks.length > 0 ? "inline" : "none";
-    }
-
-    window.__removeBlock = function (idx) {
-      customBlocks.splice(idx, 1);
-      saveState();
-      drawBlocks();
-      drawNetwork();
-      computeRoute();
-      map.closePopup();
-      showToast("已移除臨時路障標記");
-    };
-
-    let houseLayer = null;
-    let housesData = []; // [lat, lon, door_no, street, building?]
-    let showHouses = true;
 
     function houseDisplayName(h) {
       const no = h[2] ? `${h[2]}號` : "";
@@ -838,19 +423,136 @@
       return extra || no || "長洲門牌";
     }
 
+    function nearestNode(lat, lon) {
+      let best = -1, bestD = Infinity;
+      for (let i = 0; i < network.nodes.length; i++) {
+        const [nla, nlo] = network.nodes[i];
+        const d = distM(lat, lon, nla, nlo);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      return best;
+    }
+
+    // ============ WALKING ROUTE (ALL PATHS, ALLEYS & STAIRS) ============
+    function computeWalkRoute(fitView) {
+      if (!network || !startPt || !destPt) return;
+      const N = network.nodes.length;
+      const sNode = nearestNode(startPt.lat, startPt.lon);
+      const dNode = nearestNode(destPt.lat, destPt.lon);
+
+      const dist = new Float64Array(N).fill(Infinity);
+      const prevN = new Int32Array(N).fill(-1);
+      const prevE = new Int32Array(N).fill(-1);
+      const vis = new Uint8Array(N);
+      dist[sNode] = 0;
+
+      for (let iter = 0; iter < N; iter++) {
+        let u = -1, best = Infinity;
+        for (let i = 0; i < N; i++) {
+          if (!vis[i] && dist[i] < best) { best = dist[i]; u = i; }
+        }
+        if (u === -1 || u === dNode) break;
+        vis[u] = 1;
+        for (const { to, edgeIdx } of adj[u]) {
+          if (vis[to]) continue;
+          const len = network.edges[edgeIdx][2];
+          if (dist[u] + len < dist[to]) {
+            dist[to] = dist[u] + len;
+            prevN[to] = u;
+            prevE[to] = edgeIdx;
+          }
+        }
+      }
+
+      // Fallback to closest reachable node if disconnected
+      let endNode = dNode;
+      if (dist[dNode] === Infinity) {
+        let minD = Infinity;
+        for (let i = 0; i < N; i++) {
+          if (dist[i] < Infinity) {
+            const [la, lo] = network.nodes[i];
+            const dd = distM(destPt.lat, destPt.lon, la, lo);
+            if (dd < minD) { minD = dd; endNode = i; }
+          }
+        }
+      }
+
+      const pathNodes = [];
+      const pathEdges = [];
+      let cur = endNode;
+      while (cur !== -1 && cur !== sNode) {
+        pathNodes.push(cur);
+        pathEdges.push(prevE[cur]);
+        cur = prevN[cur];
+      }
+      pathNodes.push(sNode);
+      pathNodes.reverse();
+      pathEdges.reverse();
+
+      routeLayer.clearLayers();
+      pinLayer.clearLayers();
+
+      let totalLen = 0;
+      const streets = [];
+      let hasSteps = false;
+      for (const ei of pathEdges) {
+        const e = network.edges[ei];
+        totalLen += e[2];
+        if (e[3] === "steps") hasSteps = true;
+        if (e[6] && streets[streets.length - 1] !== e[6]) streets.push(e[6]);
+      }
+
+      // Include short start/end snap connectors
+      const snapStart = distM(startPt.lat, startPt.lon, network.nodes[sNode][0], network.nodes[sNode][1]);
+      const snapEnd = distM(network.nodes[endNode][0], network.nodes[endNode][1], destPt.lat, destPt.lon);
+      const totalWalk = totalLen + (snapStart < 300 ? snapStart : 0) + (snapEnd < 300 ? snapEnd : 0);
+
+      const coords = [[startPt.lat, startPt.lon], ...pathNodes.map(i => network.nodes[i]), [destPt.lat, destPt.lon]];
+      L.polyline(coords, { color: "#ffffff", weight: 9, opacity: 0.9, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
+      L.polyline(coords, { color: "#0284c7", weight: 5.5, opacity: 0.98, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
+
+      // Start marker (only show label if not using live pulsing GPS dot)
+      if (!gpsPos || !gpsPos.inCC || startPt.name !== "我目前位置") {
+        const sIcon = L.divIcon({ className: "", html: `<div class="start-pin">起點</div>`, iconAnchor: [18, 12] });
+        L.marker([startPt.lat, startPt.lon], { icon: sIcon, zIndexOffset: 700 }).addTo(pinLayer);
+      }
+
+      // Dest marker
+      const dIcon = L.divIcon({ className: "", html: `<div class="dest-pin">終點</div>`, iconAnchor: [20, 12] });
+      L.marker([destPt.lat, destPt.lon], { icon: dIcon, zIndexOffset: 800 })
+        .bindPopup(`<strong>${esc(destPt.name)}</strong>`).addTo(pinLayer);
+
+      if (fitView) {
+        const bounds = L.latLngBounds(coords);
+        map.fitBounds(bounds, { padding: [46, 46], maxZoom: 18 });
+      }
+
+      // Update summary card
+      const mins = Math.max(1, Math.round(totalWalk / 72)); // ~4.3 km/h normal walking speed
+      document.getElementById("startBadge").textContent = `起點：${startPt.name}`;
+      document.getElementById("routeDest").textContent = destPt.name;
+      document.getElementById("routeTime").textContent = `約 ${mins} 分鐘`;
+      document.getElementById("routeDist").textContent = `距離 ${fmtDist(totalWalk)}${hasSteps ? "（含樓梯）" : ""}`;
+      document.getElementById("routeStreets").textContent = streets.length > 0
+        ? `途經：${streets.slice(0, 10).join(" → ")}${streets.length > 10 ? " …" : ""}`
+        : "目的地就喺你附近，直行就到。";
+
+      const originParam = (gpsPos && gpsPos.inCC) ? `&origin=${gpsPos.lat},${gpsPos.lon}` : `&origin=${startPt.lat},${startPt.lon}`;
+      document.getElementById("gmapsBtn").href = `https://www.google.com/maps/dir/?api=1${originParam}&destination=${destPt.lat},${destPt.lon}&travelmode=walking`;
+    }
+
+    // ============ HOUSE NUMBERS LAYER ============
     function drawHouses() {
       if (!map || !houseLayer) return;
       houseLayer.clearLayers();
-      const hintEl = document.getElementById("houseHint");
-      if (!showHouses || housesData.length === 0) {
-        if (hintEl) hintEl.textContent = "";
+      const status = document.getElementById("houseStatus");
+      if (!showHouses || !housesData.length) {
+        status.textContent = "門牌號碼已隱藏";
         return;
       }
       const zoom = map.getZoom();
       if (zoom < 17) {
-        if (hintEl) {
-          hintEl.innerHTML = `<button type="button" onclick="window.__zoomToHouses()" style="color:var(--route);text-decoration:underline;font-size:11px;font-weight:600;">放大顯示門牌</button>`;
-        }
+        status.innerHTML = `<button type="button" onclick="window.__zoomHouses()" style="color:var(--blue);text-decoration:underline;font-weight:700;">放大顯示 1,975 個門牌</button>`;
         return;
       }
       const b = map.getBounds();
@@ -858,405 +560,362 @@
       const cap = zoom >= 18 ? 450 : 220;
       for (let i = 0; i < housesData.length; i++) {
         const h = housesData[i];
-        const lat = h[0], lon = h[1];
-        if (!b.contains([lat, lon])) continue;
-        // Skip already-dense nameless labels slightly at zoom 17
+        if (!b.contains([h[0], h[1]])) continue;
         const doorNo = h[2];
         const extra = h[4] || "";
         const label = doorNo || (zoom >= 18 && extra ? extra.slice(0, 4) : "");
         if (!label) continue;
         if (shown >= cap) break;
         shown++;
-        const isNamedOnly = !doorNo && !!extra;
-        const icon = L.divIcon({
+        const isNamed = !doorNo && !!extra;
+        const ic = L.divIcon({
           className: "",
-          html: `<div class="house-pin ${isNamedOnly ? "named" : ""}">${esc(label)}</div>`,
-          iconSize: [0, 0],
-          iconAnchor: [0, 0]
+          html: `<div class="house-pin ${isNamed ? "named" : ""}">${esc(label)}</div>`,
+          iconSize: [0, 0], iconAnchor: [0, 0]
         });
-        const fullTitle = houseDisplayName(h);
-        L.marker([lat, lon], { icon, zIndexOffset: 250 })
+        const title = houseDisplayName(h);
+        L.marker([h[0], h[1]], { icon: ic, zIndexOffset: 300 })
           .bindPopup(`
             <div style="min-width:165px;line-height:1.45;font-size:12.5px;">
-              <strong>${esc(fullTitle)}</strong><br/>
-              <span style="color:#64748b;font-size:11px;">長洲官方門牌 (${lat.toFixed(5)}, ${lon.toFixed(5)})</span><br/>
-              <button type="button" onclick="window.__routeToHouse(${i})" style="margin-top:6px;padding:5px 10px;background:#0284c7;color:#fff;border:0;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;">設為終點並規劃路線 →</button>
+              <strong>${esc(title)}</strong><br/>
+              <span style="color:#64748b;font-size:11px;">官方門牌 (${h[0].toFixed(5)}, ${h[1].toFixed(5)})</span><br/>
+              <button type="button" onclick="window.__walkToHouse(${i})" style="margin-top:6px;padding:6px 11px;background:#0284c7;color:#fff;border:0;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;">帶我行去呢度 →</button>
             </div>
           `)
           .addTo(houseLayer);
       }
-      if (hintEl) hintEl.textContent = shown > 0 ? `顯示 ${shown} 個門牌` : "";
+      status.textContent = `畫面顯示 ${shown} 個門牌（點門牌即可帶路）`;
     }
 
-    window.__zoomToHouses = function () {
-      if (!map) return;
-      if (destPt) map.setView([destPt.lat, destPt.lon], 18, { animate: true });
-      else map.setZoom(18, { animate: true });
+    window.__zoomHouses = function () {
+      const target = (destPt && [destPt.lat, destPt.lon]) || [22.2068, 114.0289];
+      map.setView(target, 18, { animate: true });
     };
 
-    window.__routeToHouse = function (idx) {
+    window.__walkToHouse = function (idx) {
       const h = housesData[idx];
       if (!h) return;
       map.closePopup();
-      applySearchedDest({ name: houseDisplayName(h), lat: h[0], lon: h[1] });
+      setDestination({ name: houseDisplayName(h), lat: h[0], lon: h[1] }, true);
     };
 
-    // ============ MAP & UI INIT ============
+    // ============ LIVE GPS LOCATION ============
+    function updateUserMarker() {
+      userLayer.clearLayers();
+      if (!gpsPos) return;
+      L.circle([gpsPos.lat, gpsPos.lon], {
+        radius: Math.min(gpsPos.acc || 20, 80),
+        color: "#0ea5e9", weight: 1, fillColor: "#0ea5e9", fillOpacity: 0.14
+      }).addTo(userLayer);
+      const ic = L.divIcon({
+        className: "",
+        html: `<div class="user-dot-wrap"><div class="user-pulse"></div><div class="user-dot"></div></div>`,
+        iconSize: [22, 22], iconAnchor: [11, 11]
+      });
+      L.marker([gpsPos.lat, gpsPos.lon], { icon: ic, zIndexOffset: 900 })
+        .bindPopup(`<strong>我目前位置</strong><br/>誤差約 ±${Math.round(gpsPos.acc || 0)} 米`)
+        .addTo(userLayer);
+    }
+
+    function setGpsActiveUI(on) {
+      document.getElementById("gpsToggleBtn").classList.toggle("active", on);
+      document.getElementById("gpsBtnText").textContent = on ? "定位中" : "我定位";
+      document.getElementById("fabLocateBtn").classList.toggle("active", on);
+      document.getElementById("followBtn").textContent = on ? "正在跟隨定位" : "跟隨定位帶行";
+    }
+
+    function startGps(centerOnFix) {
+      if (!navigator.geolocation) {
+        showToast("此裝置唔支援 GPS 定位");
+        return;
+      }
+      followGps = true;
+      setGpsActiveUI(true);
+      const banner = document.getElementById("gpsBanner");
+
+      if (watchId !== null) {
+        if (gpsPos && centerOnFix) {
+          map.setView([gpsPos.lat, gpsPos.lon], Math.max(map.getZoom(), 18), { animate: true });
+        }
+        return;
+      }
+
+      let firstFix = true;
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          const acc = pos.coords.accuracy;
+          const inCC = inCheungChau(lat, lon);
+          gpsPos = { lat, lon, acc, inCC };
+
+          if (inCC) {
+            updateUserMarker();
+            startPt = { name: "我目前位置", lat, lon };
+            banner.style.display = "block";
+            banner.textContent = `📍 已開啟實時 GPS 定位（誤差約 ±${Math.round(acc)} 米），路線會隨你行路自動更新。`;
+            computeWalkRoute(firstFix && !centerOnFix ? false : false);
+            if (followGps || (firstFix && centerOnFix)) {
+              map.setView([lat, lon], Math.max(map.getZoom(), 18), { animate: true });
+            }
+          } else {
+            banner.style.display = "block";
+            banner.textContent = `ℹ️ 偵測到你目前位置唔喺長洲範圍，暫以「長洲渡輪碼頭」作為起點示範步行路線。`;
+            if (firstFix) showToast("目前唔喺長洲，已由長洲碼頭起點規劃");
+          }
+          firstFix = false;
+        },
+        (err) => {
+          stopGps();
+          const msg = err.code === 1
+            ? "未允許定位權限，請喺手機設定允許Safari/Chrome位置權限"
+            : "暫未能取得 GPS 訊號，請到空曠位置再試";
+          banner.style.display = "block";
+          banner.textContent = `⚠️ ${msg}`;
+          showToast(msg);
+        },
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 12000 }
+      );
+    }
+
+    function stopGps() {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      followGps = false;
+      setGpsActiveUI(false);
+    }
+
+    // ============ ADDRESS SEARCH ============
+    let searchTimer = null;
+
+    function buildStreetIndex() {
+      const m = new Map();
+      for (const e of network.edges) {
+        const nm = (e[6] || "").trim();
+        if (!nm) continue;
+        const [a1, o1] = network.nodes[e[0]];
+        const [a2, o2] = network.nodes[e[1]];
+        const c = m.get(nm) || { sla: 0, slo: 0, n: 0 };
+        c.sla += (a1 + a2) / 2; c.slo += (o1 + o2) / 2; c.n++;
+        m.set(nm, c);
+      }
+      streetIndex = [...m.entries()].map(([name, v]) => ({ name, lat: v.sla / v.n, lon: v.slo / v.n }));
+    }
+
+    async function searchAddresses(qRaw) {
+      const q = qRaw.trim();
+      if (!q) return [];
+      const ql = q.replace(/\s+/g, "").toLowerCase();
+      const out = [];
+
+      // 1) Local 1,975 official door numbers (instant + offline!)
+      for (const h of housesData) {
+        const s1 = `${h[3]}${h[2]}`.replace(/\s+/g, "").toLowerCase();
+        const s2 = `${h[3]}${h[2]}號`.replace(/\s+/g, "").toLowerCase();
+        const ex = (h[4] || "").replace(/\s+/g, "").toLowerCase();
+        if (s1.includes(ql) || s2.includes(ql) || (ex && ex.includes(ql))) {
+          out.push({ name: houseDisplayName(h), sub: "長洲官方門牌（離線即時定位）", lat: h[0], lon: h[1], tag: h[2] ? "門牌" : "屋宇" });
+          if (out.length >= 6) break;
+        }
+      }
+
+      // 2) Landmarks & streets
+      for (const p of QUICK_PLACES) {
+        if (p.name.toLowerCase().includes(q.toLowerCase()) && out.length < 8) {
+          out.push({ name: p.name, sub: "長洲熱門地點", lat: p.lat, lon: p.lon, tag: "地標" });
+        }
+      }
+      for (const st of streetIndex) {
+        if (st.name.toLowerCase().includes(q.toLowerCase()) && out.length < 8 && !out.some(o => o.name === st.name)) {
+          out.push({ name: st.name, sub: "長洲街道", lat: st.lat, lon: st.lon, tag: "街道" });
+        }
+      }
+
+      // 3) Online HK Gov ALS fallback/boost
+      if (out.length < 5) {
+        try {
+          const aq = q.includes("長洲") ? q : `長洲 ${q}`;
+          const resp = await fetch(`https://www.als.gov.hk/lookup?q=${encodeURIComponent(aq)}&n=6`, { headers: { Accept: "application/json" } });
+          if (resp.ok) {
+            const d = await resp.json();
+            for (const it of (d.SuggestedAddress || [])) {
+              const pa = it.Address && it.Address.PremisesAddress;
+              if (!pa || !pa.GeospatialInformation) continue;
+              const lat = parseFloat(pa.GeospatialInformation.Latitude);
+              const lon = parseFloat(pa.GeospatialInformation.Longitude);
+              if (!isFinite(lat) || !isFinite(lon) || !inCheungChau(lat, lon)) continue;
+              const chi = pa.ChiPremisesAddress || {};
+              const st = chi.ChiStreet || {};
+              const bldg = chi.BuildingName || "";
+              const stFull = (st.StreetName || "") + (st.BuildingNoFrom ? `${st.BuildingNoFrom}號` : "");
+              const title = bldg || stFull || q;
+              if (!out.some(o => o.name === title && distM(o.lat, o.lon, lat, lon) < 20)) {
+                out.push({ name: title, sub: bldg && stFull ? `長洲 · ${stFull}` : "長洲地址", lat, lon, tag: "門牌" });
+              }
+            }
+          }
+        } catch (e) {}
+      }
+      return out.slice(0, 8);
+    }
+
+    const inputEl = document.getElementById("addrInput");
+    const clearBtn = document.getElementById("clearBtn");
+    const suggestEl = document.getElementById("suggestList");
+    const goBtn = document.getElementById("goBtn");
+
+    function updateClear() {
+      clearBtn.style.display = inputEl.value.trim() ? "flex" : "none";
+    }
+
+    function setDestination(pt, fit) {
+      suggestEl.style.display = "none";
+      inputEl.value = pt.name;
+      updateClear();
+      destPt = { name: pt.name, lat: pt.lat, lon: pt.lon };
+      computeWalkRoute(fit);
+      showToast(`已規劃步行往「${pt.name}」`);
+    }
+
+    function renderSuggest(items) {
+      if (!items.length) { suggestEl.style.display = "none"; return; }
+      suggestEl.innerHTML = items.map((it, i) => `
+        <button type="button" class="suggest-item" data-idx="${i}">
+          <div class="suggest-title"><span>${esc(it.name)}</span><span class="suggest-tag">${esc(it.tag)}</span></div>
+          <div class="suggest-sub">${esc(it.sub)}</div>
+        </button>
+      `).join("");
+      suggestEl.style.display = "block";
+      suggestEl.querySelectorAll("[data-idx]").forEach(b => {
+        b.addEventListener("click", () => setDestination(items[Number(b.dataset.idx)], true));
+      });
+    }
+
+    inputEl.addEventListener("input", () => {
+      updateClear();
+      if (searchTimer) clearTimeout(searchTimer);
+      const q = inputEl.value.trim();
+      if (!q) { suggestEl.style.display = "none"; return; }
+      searchTimer = setTimeout(async () => renderSuggest(await searchAddresses(q)), 160);
+    });
+    clearBtn.addEventListener("click", () => {
+      inputEl.value = ""; updateClear(); suggestEl.style.display = "none"; inputEl.focus();
+    });
+
+    async function submitSearch() {
+      const q = inputEl.value.trim();
+      suggestEl.style.display = "none";
+      if (!q) { showToast("請先輸入長洲門牌、街名或屋名"); inputEl.focus(); return; }
+      goBtn.disabled = true; goBtn.textContent = "搵緊…";
+      try {
+        const hits = await searchAddresses(q);
+        if (!hits.length) showToast("長洲搵唔到呢個地址，試下簡短街名或門牌");
+        else setDestination(hits[0], true);
+      } finally {
+        goBtn.disabled = false; goBtn.textContent = "帶我行";
+      }
+    }
+    goBtn.addEventListener("click", submitSearch);
+    inputEl.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); submitSearch(); } });
+    document.addEventListener("click", e => { if (!e.target.closest("#searchBox")) suggestEl.style.display = "none"; });
+
+    // ============ INIT MAP & EVENTS ============
     function initMap() {
-      map = L.map("map", { zoomControl: true, maxZoom: 20 }).setView([22.2088, 114.0282], 16);
+      map = L.map("map", { zoomControl: true, maxZoom: 20 }).setView([22.2082, 114.0294], 16);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxNativeZoom: 19,
-        maxZoom: 20,
-        attribution: "&copy; OpenStreetMap | 門牌：數字政策辦公室 | 長洲 F4204"
+        maxNativeZoom: 19, maxZoom: 20,
+        attribution: "&copy; OpenStreetMap | 門牌：數字政策辦公室"
       }).addTo(map);
-      roadLayer = L.layerGroup().addTo(map);
       houseLayer = L.layerGroup().addTo(map);
       routeLayer = L.layerGroup().addTo(map);
-      blockLayer = L.layerGroup().addTo(map);
       pinLayer = L.layerGroup().addTo(map);
+      userLayer = L.layerGroup().addTo(map);
+
       map.on("moveend zoomend", drawHouses);
+      // Stop auto-follow when user drags map manually
+      map.on("dragstart", () => { if (followGps) followGps = false; });
 
       map.on("click", (evt) => {
         if (!network) return;
         const { lat, lng } = evt.latlng;
-        if (mapMode === "dest") {
-          destPt = { name: `地圖位置 (${lat.toFixed(4)}, ${lng.toFixed(4)})`, lat, lon: lng };
-          computeRoute();
-          showToast("已更新目的地並重新規劃路線");
-        } else if (mapMode === "start") {
-          startPt = { name: `地圖位置 (${lat.toFixed(4)}, ${lng.toFixed(4)})`, lat, lon: lng };
-          computeRoute();
-          showToast("已更新起點並重新規劃路線");
-        } else if (mapMode === "block") {
-          const ei = nearestEdge(lat, lng);
-          if (ei >= 0) {
-            customBlocks.push({ lat, lon: lng, edgeIdx: ei });
-            saveState();
-            drawBlocks();
-            drawNetwork();
-            computeRoute();
-            showToast(`已標記臨時雜物封路：${network.edges[ei][6] || "該路段"}`);
-          }
+        if (!inCheungChau(lat, lng)) {
+          showToast("請點選長洲範圍內嘅位置");
+          return;
         }
+        setDestination({ name: `地圖位置 (${lat.toFixed(4)}, ${lng.toFixed(4)})`, lat, lon: lng }, false);
       });
     }
 
-    function updateClutterUI() {
-      const pct = Math.round(clutterFactor * 100);
-      let label = "自訂";
-      if (clutterFactor === 0) label = "無雜物";
-      else if (Math.abs(clutterFactor - 0.5) < 0.01) label = "輕微雜物";
-      else if (Math.abs(clutterFactor - 1.0) < 0.01) label = "常見雜物";
-      else if (Math.abs(clutterFactor - 1.5) < 0.01) label = "假日擠迫";
-      document.getElementById("clutterVal").textContent = `${label} (${pct}%)`;
-      document.getElementById("clutterSlider").value = pct;
-      document.querySelectorAll("#clutterPresets button").forEach(b => {
-        b.classList.toggle("active-amber", Math.abs(parseFloat(b.dataset.cf) - clutterFactor) < 0.01);
-      });
-    }
-
-    document.querySelectorAll("#clutterPresets button").forEach(btn => {
-      btn.addEventListener("click", () => {
-        clutterFactor = parseFloat(btn.dataset.cf);
-        saveState();
-        updateClutterUI();
-        drawNetwork();
-        computeRoute();
-      });
+    document.getElementById("gpsToggleBtn").addEventListener("click", () => {
+      if (watchId !== null) {
+        stopGps();
+        showToast("已關閉實時定位跟隨");
+      } else {
+        startGps(true);
+        showToast("正開啟 GPS 定位…");
+      }
     });
 
-    document.getElementById("clutterSlider").addEventListener("input", (e) => {
-      clutterFactor = Number(e.target.value) / 100;
-      saveState();
-      updateClutterUI();
-      drawNetwork();
-      computeRoute();
+    document.getElementById("fabLocateBtn").addEventListener("click", () => {
+      startGps(true);
     });
 
-    document.getElementById("foldMirrorsToggle").addEventListener("change", (e) => {
-      foldMirrors = e.target.checked;
-      saveState();
-      drawNetwork();
-      computeRoute();
-      showToast(foldMirrors ? "已切換摺鏡模式（1.92m）" : "已恢復展開側鏡（2.11m）");
+    document.getElementById("followBtn").addEventListener("click", () => {
+      if (watchId !== null && followGps) {
+        stopGps();
+        showToast("已暫停跟隨定位");
+      } else {
+        startGps(true);
+      }
     });
 
-    document.getElementById("toggleBlockedBtn").addEventListener("click", (e) => {
-      showBlocked = !showBlocked;
-      e.currentTarget.textContent = showBlocked ? "隱藏紅線" : "顯示紅線";
-      drawNetwork();
+    document.getElementById("fabZoomHouseBtn").addEventListener("click", () => {
+      showHouses = true;
+      document.getElementById("toggleHousesBtn").classList.add("active-amber");
+      document.getElementById("toggleHousesBtn").textContent = "門牌號碼：開";
+      map.setView(map.getCenter(), Math.max(18, map.getZoom()), { animate: true });
+      drawHouses();
     });
 
     document.getElementById("toggleHousesBtn").addEventListener("click", (e) => {
       showHouses = !showHouses;
       e.currentTarget.classList.toggle("active-amber", showHouses);
-      if (showHouses && map && map.getZoom() < 17) {
+      e.currentTarget.textContent = showHouses ? "門牌號碼：開" : "門牌號碼：關";
+      if (showHouses && map.getZoom() < 17) {
         map.setZoom(18, { animate: true });
-        showToast("已放大至街道級別顯示門牌號碼");
       } else {
         drawHouses();
-        showToast(showHouses ? "已顯示門牌號碼" : "已隱藏門牌號碼");
       }
     });
 
-    document.querySelectorAll("[data-mapmode]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        mapMode = btn.dataset.mapmode;
-        document.querySelectorAll("[data-mapmode]").forEach(b => b.classList.toggle("active", b === btn));
-        showToast(mapMode === "dest" ? "點地圖任意位置設定目的地" : mapMode === "start" ? "點地圖任意位置設定起點" : "點地圖任意路段標記臨時雜物封路");
-      });
-    });
-
-    document.getElementById("clearBlocksBtn").addEventListener("click", () => {
-      customBlocks = [];
-      saveState();
-      drawBlocks();
-      drawNetwork();
-      computeRoute();
-      showToast("已清除所有臨時路障標記");
-    });
-
-    document.getElementById("gpsStartBtn").addEventListener("click", () => {
-      if (!navigator.geolocation) { showToast("此裝置唔支援 GPS"); return; }
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          startPt = { name: "我嘅目前位置", lat: pos.coords.latitude, lon: pos.coords.longitude };
-          map.setView([startPt.lat, startPt.lon], 16);
-          computeRoute();
-          showToast("已將 GPS 位置設為起點");
-        },
-        () => showToast("未能取得定位權限"),
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
-    });
-
-    // ============ ADDRESS SEARCH (HK Gov ALS + Offline CC Streets) ============
-    let streetIndex = []; // [{name, lat, lon}]
-    let addrTimer = null;
-
-    function buildStreetIndex() {
-      const buckets = new Map();
-      for (const e of network.edges) {
-        const nm = (e[6] || "").trim();
-        if (!nm) continue;
-        const [la1, lo1] = network.nodes[e[0]];
-        const [la2, lo2] = network.nodes[e[1]];
-        const cur = buckets.get(nm) || { sumLa: 0, sumLo: 0, cnt: 0 };
-        cur.sumLa += (la1 + la2) / 2;
-        cur.sumLo += (lo1 + lo2) / 2;
-        cur.cnt += 1;
-        buckets.set(nm, cur);
-      }
-      streetIndex = [...buckets.entries()].map(([name, v]) => ({
-        name,
-        lat: v.sumLa / v.cnt,
-        lon: v.sumLo / v.cnt
-      }));
-    }
-
-    function inCheungChau(lat, lon) {
-      return lat >= 22.195 && lat <= 22.226 && lon >= 114.015 && lon <= 114.045;
-    }
-
-    async function searchCCAddresses(query) {
-      const q = query.trim();
-      if (!q) return [];
-      const out = [];
-
-      // 1) Offline instant matches from landmarks & streetIndex
-      if (network) {
-        for (const l of network.landmarks) {
-          if (l.name.toLowerCase().includes(q.toLowerCase())) {
-            out.push({ name: l.name, sub: "長洲地標（即時定位）", lat: l.lat, lon: l.lon, tag: "地標" });
-          }
-        }
-        for (const st of streetIndex) {
-          if (st.name.toLowerCase().includes(q.toLowerCase()) && out.length < 6) {
-            out.push({ name: st.name, sub: "長洲街道中心點（可離線搜尋）", lat: st.lat, lon: st.lon, tag: "街道" });
-          }
-        }
-      }
-
-      // 2) Exact door-number & building lookup via HK Gov ALS API
-      try {
-        const alsQ = q.includes("長洲") || q.toLowerCase().includes("cheung chau") ? q : `長洲 ${q}`;
-        const url = `https://www.als.gov.hk/lookup?q=${encodeURIComponent(alsQ)}&n=8`;
-        const resp = await fetch(url, { headers: { Accept: "application/json" } });
-        if (resp.ok) {
-          const data = await resp.json();
-          const list = data.SuggestedAddress || [];
-          const alsHits = [];
-          for (const item of list) {
-            const pa = item.Address && item.Address.PremisesAddress;
-            if (!pa || !pa.GeospatialInformation) continue;
-            const lat = parseFloat(pa.GeospatialInformation.Latitude);
-            const lon = parseFloat(pa.GeospatialInformation.Longitude);
-            if (!isFinite(lat) || !isFinite(lon) || !inCheungChau(lat, lon)) continue;
-            const chi = pa.ChiPremisesAddress || {};
-            const st = chi.ChiStreet || {};
-            const bldg = chi.BuildingName || "";
-            const est = (chi.ChiEstate && chi.ChiEstate.EstateName) || "";
-            const stFull = (st.StreetName || "") + (st.BuildingNoFrom ? `${st.BuildingNoFrom}號` : "");
-            const title = bldg || est || stFull || q;
-            const sub = bldg && stFull ? `長洲 · ${stFull}` : "長洲精準門牌／大廈";
-            if (!alsHits.some(h => h.name === title && distM(h.lat, h.lon, lat, lon) < 18)) {
-              alsHits.push({ name: title, sub, lat, lon, tag: "門牌" });
-            }
-          }
-          // Prioritize exact ALS building/door hits at the top
-          return [...alsHits, ...out.filter(o => !alsHits.some(a => a.name === o.name))].slice(0, 8);
-        }
-      } catch (e) {
-        // Offline fallback returns `out` cleanly
-      }
-      return out.slice(0, 8);
-    }
-
-    const addrInput = document.getElementById("addrInput");
-    const addrClear = document.getElementById("addrClearBtn");
-    const addrSuggest = document.getElementById("addrSuggest");
-    const addrGo = document.getElementById("addrGoBtn");
-
-    function updateAddrClear() {
-      addrClear.style.display = addrInput.value.trim() ? "flex" : "none";
-    }
-
-    function applySearchedDest(pick) {
-      addrSuggest.style.display = "none";
-      addrInput.value = pick.name;
-      updateAddrClear();
-      destPt = { name: pick.name, lat: pick.lat, lon: pick.lon };
-      window.__initialRouteFitted = false; // re-fit full route to new address
-      computeRoute();
-      showToast(`已規劃往「${pick.name}」嘅路線`);
-      if (window.innerWidth < 960) {
-        document.getElementById("map").scrollIntoView({ behavior: "smooth", block: "center" });
-      }
-    }
-
-    function renderAddrSuggest(items) {
-      if (!items.length) {
-        addrSuggest.style.display = "none";
-        return;
-      }
-      addrSuggest.innerHTML = items.map((it, i) => `
-        <button type="button" class="addr-opt" data-aidx="${i}">
-          <div class="addr-opt-title">
-            <span>${esc(it.name)}</span>
-            <span class="addr-opt-tag">${esc(it.tag)}</span>
-          </div>
-          <div class="addr-opt-sub">${esc(it.sub)}</div>
-        </button>
-      `).join("");
-      addrSuggest.style.display = "block";
-      addrSuggest.querySelectorAll("[data-aidx]").forEach(btn => {
-        btn.addEventListener("click", () => applySearchedDest(items[Number(btn.dataset.aidx)]));
-      });
-    }
-
-    addrInput.addEventListener("input", () => {
-      updateAddrClear();
-      if (addrTimer) clearTimeout(addrTimer);
-      const q = addrInput.value.trim();
-      if (!q) { addrSuggest.style.display = "none"; return; }
-      addrTimer = setTimeout(async () => {
-        renderAddrSuggest(await searchCCAddresses(q));
-      }, 260);
-    });
-
-    addrClear.addEventListener("click", () => {
-      addrInput.value = "";
-      updateAddrClear();
-      addrSuggest.style.display = "none";
-      addrInput.focus();
-    });
-
-    async function submitAddrSearch() {
-      const q = addrInput.value.trim();
-      addrSuggest.style.display = "none";
-      if (!q) {
-        showToast("請輸入長洲地址、大廈或街名");
-        addrInput.focus();
-        return;
-      }
-      addrGo.disabled = true;
-      addrGo.textContent = "搜尋中…";
-      try {
-        const hits = await searchCCAddresses(q);
-        if (!hits.length) {
-          showToast("長洲範圍搵唔到呢個地址，試下簡化街名或門牌");
-        } else {
-          applySearchedDest(hits[0]);
-        }
-      } finally {
-        addrGo.disabled = false;
-        addrGo.textContent = "規劃路線";
-      }
-    }
-
-    addrGo.addEventListener("click", submitAddrSearch);
-    addrInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        submitAddrSearch();
-      }
-    });
-    document.addEventListener("click", (e) => {
-      if (!e.target.closest("#addrCard")) addrSuggest.style.display = "none";
+    // Quick chips
+    const qBox = document.getElementById("quickChips");
+    qBox.innerHTML = QUICK_PLACES.map((p, i) => `<button type="button" class="chip" data-qi="${i}">${esc(p.name)}</button>`).join("");
+    qBox.querySelectorAll("[data-qi]").forEach(btn => {
+      btn.addEventListener("click", () => setDestination(QUICK_PLACES[Number(btn.dataset.qi)], true));
     });
 
     async function boot() {
-      loadSaved();
-      document.getElementById("foldMirrorsToggle").checked = foldMirrors;
-      updateClutterUI();
       initMap();
       try {
-        const resp = await fetch("./network.json");
-        network = await resp.json();
+        const [nResp, hResp] = await Promise.all([fetch("./network.json"), fetch("./houses.json")]);
+        network = await nResp.json();
+        if (hResp.ok) {
+          const hj = await hResp.json();
+          housesData = Array.isArray(hj.houses) ? hj.houses : [];
+        }
         buildStreetIndex();
         adj = Array.from({ length: network.nodes.length }, () => []);
         network.edges.forEach((e, idx) => {
           adj[e[0]].push({ to: e[1], edgeIdx: idx });
           adj[e[1]].push({ to: e[0], edgeIdx: idx });
         });
-
-        const sSel = document.getElementById("startSelect");
-        const dSel = document.getElementById("destSelect");
-        const opts = network.landmarks.map((l, i) => `<option value="${i}">${esc(l.name)}</option>`).join("");
-        sSel.innerHTML = opts;
-        dSel.innerHTML = opts;
-        sSel.value = "0"; // 長洲滅火輪消防局（F4204 駐地）
-        dSel.value = "2"; // 長洲醫院
-
-        startPt = network.landmarks[0];
-        destPt = network.landmarks[2];
-
-        sSel.addEventListener("change", () => {
-          startPt = network.landmarks[Number(sSel.value)];
-          window.__initialRouteFitted = false;
-          computeRoute();
-        });
-        dSel.addEventListener("change", () => {
-          destPt = network.landmarks[Number(dSel.value)];
-          window.__initialRouteFitted = false;
-          computeRoute();
-        });
-
-        drawNetwork();
-        drawBlocks();
-        computeRoute();
-
-        // Load official 1,975 Cheung Chau house numbers
-        try {
-          const hResp = await fetch("./houses.json");
-          if (hResp.ok) {
-            const hJson = await hResp.json();
-            housesData = Array.isArray(hJson.houses) ? hJson.houses : [];
-            drawHouses();
-          }
-        } catch (e) {}
+        computeWalkRoute(true);
+        drawHouses();
       } catch (e) {
-        showToast("載入長洲地圖數據失敗");
+        showToast("載入長洲地圖數據失敗，請重新整理");
       }
     }
 

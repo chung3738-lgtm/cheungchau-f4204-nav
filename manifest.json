@@ -1,13 +1,13 @@
 {
-  "name": "長洲 F4204 導航地圖",
+  "name": "長洲門牌步行導航",
   "short_name": "長洲導航",
-  "description": "長洲消防後勤支援車 F4204（Peugeot Rifter/Partner）可通行路段導航，含居民雜物收窄模擬與臨時路障繞路。",
+  "description": "長洲 1,975 個官方門牌號碼地圖 + GPS 實時定位 + 最短步行導航。",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#0f172a",
-  "theme_color": "#dc2626",
+  "theme_color": "#0284c7",
   "lang": "zh-HK",
   "icons": [
     {
