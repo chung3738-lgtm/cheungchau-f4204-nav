@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#dc2626" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="長洲導航" />
+  <title>長洲 F 4204 導航地圖 — 可通行路段及雜物評估</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --red: #dc2626;
+      --red-bg: rgba(220, 38, 38, 0.12);
+      --green: #16a34a;
+      --green-bg: rgba(22, 163, 74, 0.13);
+      --amber: #d97706;
+      --amber-bg: rgba(245, 158, 11, 0.16);
+      --route: #0284c7;
+      --shadow: 0 2px 12px rgba(15, 23, 42, 0.08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --card: #131b2e;
+        --subtle: #1c273d;
+        --border: #25334a;
+        --fg: #f1f5f9;
+        --muted: #94a3b8;
+        --red: #f87171;
+        --red-bg: rgba(248, 113, 113, 0.16);
+        --green: #4ade80;
+        --green-bg: rgba(74, 222, 128, 0.15);
+        --amber: #fbbf24;
+        --amber-bg: rgba(251, 191, 36, 0.16);
+        --route: #38bdf8;
+        --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+      }
+      .leaflet-tile-pane { filter: brightness(0.85) contrast(1.06) invert(0.92) hue-rotate(180deg); }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; background: var(--bg); color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      font-size: 14px; line-height: 1.45; overflow-x: hidden; max-width: 100%;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, input, select { font: inherit; color: inherit; background: transparent; border: 0; }
+    button { cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: color-mix(in srgb, var(--card) 94%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding-top: env(safe-area-inset-top);
+    }
+    .topbar-inner {
+      max-width: 1280px; margin: 0 auto; padding: 9px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .brand-badge {
+      width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+      background: #dc2626; border: 2px solid #facc15; color: #fff;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 10.5px; line-height: 1.05;
+    }
+    .brand-title { font-size: 15.5px; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .spec-pill {
+      display: none; font-size: 11.5px; font-weight: 600; padding: 4px 10px;
+      border-radius: 999px; background: var(--red-bg); color: var(--red); white-space: nowrap;
+    }
+    @media (min-width: 640px) { .spec-pill { display: inline-flex; } }
+
+    .shell {
+      max-width: 1280px; margin: 0 auto;
+      padding: 10px 10px max(24px, calc(16px + env(safe-area-inset-bottom)));
+      display: grid; grid-template-columns: 1fr; gap: 10px;
+    }
+    @media (min-width: 960px) {
+      .shell { grid-template-columns: 400px 1fr; gap: 14px; padding: 14px; align-items: start; }
+      .map-col { position: sticky; top: 72px; }
+    }
+    .panel-col, .map-col { min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; box-shadow: var(--shadow); padding: 12px 13px;
+      min-width: 0; max-width: 100%;
+    }
+    .map-card { padding: 0; overflow: hidden; }
+    #map { width: 100%; height: 420px; z-index: 1; background: var(--subtle); }
+    @media (min-width: 960px) {
+      #map { height: calc(100vh - 140px); min-height: 540px; }
+    }
+    .map-legend {
+      padding: 8px 11px; border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 6px 12px; font-size: 11.5px; color: var(--muted);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .line-swatch { width: 16px; height: 4px; border-radius: 99px; display: inline-block; }
+
+    .sec-title { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .select-box {
+      width: 100%; padding: 9px 10px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg);
+      font-size: 13.5px; outline: none;
+    }
+    .select-box:focus { border-color: var(--route); }
+
+    .pill-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .pill {
+      padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--subtle); color: var(--fg);
+      transition: all 0.14s ease; white-space: nowrap;
+    }
+    .pill.active { background: var(--route); color: #fff; border-color: var(--route); }
+    .pill.active-red { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .pill.active-amber { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
+
+    .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .mode-btn {
+      padding: 7px 6px; border-radius: 10px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--subtle); text-align: center;
+      transition: all 0.14s ease;
+    }
+    .mode-btn.active { background: #dc2626; color: #fff; border-color: #dc2626; }
+
+    .range-row { display: flex; align-items: center; gap: 10px; }
+    .range-row input[type="range"] { flex: 1; accent-color: #f59e0b; }
+    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 10px; border-radius: 10px; background: var(--subtle); font-size: 12.5px;
+    }
+    .switch { position: relative; width: 38px; height: 22px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; inset: 0; background: var(--border); border-radius: 999px; cursor: pointer; transition: 0.2s; }
+    .slider::before {
+      content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px;
+      background: #fff; border-radius: 50%; transition: 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    }
+    .switch input:checked + .slider { background: #16a34a; }
+    .switch input:checked + .slider::before { transform: translateX(16px); }
+
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .stat-box { padding: 8px 6px; border-radius: 10px; text-align: center; background: var(--subtle); }
+    .stat-num { font-size: 17px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .stat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .route-card { border-left: 4px solid var(--route); display: flex; flex-direction: column; gap: 7px; }
+    .route-metrics { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+    .route-big { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--route); }
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600;
+      padding: 2px 8px; border-radius: 999px;
+    }
+    .badge-ok { background: var(--green-bg); color: var(--green); }
+    .badge-tight { background: var(--amber-bg); color: var(--amber); }
+    .badge-bad { background: var(--red-bg); color: var(--red); }
+
+    .warn-box {
+      padding: 8px 10px; border-radius: 10px; background: var(--amber-bg); color: var(--fg);
+      font-size: 12px; line-height: 1.45; border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent);
+    }
+    .err-box {
+      padding: 8px 10px; border-radius: 10px; background: var(--red-bg); color: var(--fg);
+      font-size: 12px; line-height: 1.45; border: 1px solid color-mix(in srgb, var(--red) 45%, transparent);
+    }
+
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn {
+      flex: 1; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      border: 1px solid var(--border); background: var(--subtle); color: var(--fg);
+      white-space: nowrap;
+    }
+    .btn-primary { background: var(--route); color: #fff; border-color: var(--route); }
+    .btn-green { background: #16a34a; color: #fff; border-color: #16a34a; }
+
+    .disclaimer { font-size: 11.5px; color: var(--muted); line-height: 1.5; padding: 2px 4px; }
+
+    /* Markers */
+    .pin-label {
+      padding: 3px 7px; border-radius: 999px; font-weight: 800; font-size: 11.5px;
+      white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.35); border: 2px solid #fff;
+    }
+    .pin-start { background: #dc2626; color: #fff; }
+    .pin-end { background: #0284c7; color: #fff; }
+    .pin-drop { background: #7c3aed; color: #fff; }
+    .pin-block {
+      width: 24px; height: 24px; border-radius: 50%; background: #111827; color: #facc15;
+      border: 2px solid #facc15; display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 900; box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    }
+
+    .toast {
+      position: fixed; left: 50%; bottom: max(18px, calc(10px + env(safe-area-inset-bottom)));
+      transform: translateX(-50%); z-index: 100;
+      background: #0f172a; color: #f8fafc; border: 1px solid #334155;
+      padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      box-shadow: 0 8px 22px rgba(0,0,0,0.35); display: none; white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <span>CC</span>
+          <span style="color:#facc15;">LSA</span>
+        </div>
+        <div style="min-width:0;">
+          <div class="brand-title">長洲 F 4204 導航地圖</div>
+          <div class="brand-sub">Peugeot Rifter/Partner · 含居民雜物收窄評估</div>
+        </div>
+      </div>
+      <span class="spec-pill">車闊 2.11m（摺鏡 1.92m）· 長 4.40m</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- Map first on mobile so driver immediately sees the island -->
+    <div class="map-col">
+      <div class="card map-card">
+        <div id="map"></div>
+        <div class="map-legend">
+          <div style="display:flex; flex-wrap:wrap; gap:10px;">
+            <span class="legend-item"><span class="line-swatch" style="background:#16a34a;"></span>可通過</span>
+            <span class="legend-item"><span class="line-swatch" style="background:#f59e0b;"></span>窄位／小心雜物</span>
+            <span class="legend-item"><span class="line-swatch" style="background:#dc2626;"></span>不可通過／樓梯</span>
+            <span class="legend-item"><span class="line-swatch" style="background:#0284c7;"></span>建議路線</span>
+          </div>
+          <button id="toggleBlockedBtn" type="button" class="pill" style="padding:3px 8px; font-size:11px;">隱藏紅線</button>
+        </div>
+      </div>
+
+      <!-- Tap mode switcher right below map -->
+      <div class="card" style="padding:9px 10px;">
+        <div class="sec-title" style="margin-bottom:5px;">
+          <span>點按地圖動作</span>
+          <button id="clearBlocksBtn" type="button" style="font-size:11.5px; color:var(--red); font-weight:600; display:none;">清除路障 (<span id="blockCount">0</span>)</button>
+        </div>
+        <div class="mode-grid">
+          <button type="button" class="mode-btn active" data-mapmode="dest">設目的地</button>
+          <button type="button" class="mode-btn" data-mapmode="start">設起點</button>
+          <button type="button" class="mode-btn" data-mapmode="block">🚧 標記雜物</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls & Route Summary -->
+    <div class="panel-col">
+
+      <!-- Route Result Card -->
+      <section class="card route-card" id="routeCard">
+        <div class="sec-title" style="margin-bottom:0;">
+          <span>建議行車路線</span>
+          <span id="routeBadge" class="badge badge-ok">計算中…</span>
+        </div>
+        <div id="routeMetrics" class="route-metrics">
+          <span class="route-big">—</span>
+        </div>
+        <div id="routeDetails" style="font-size:12.5px; color:var(--muted);"></div>
+        <div id="routeWarnings" style="display:flex; flex-direction:column; gap:6px;"></div>
+        <div class="btn-row" style="padding-top:2px;">
+          <button id="gpsStartBtn" type="button" class="btn">GPS 設起點</button>
+          <a id="gmapsDestBtn" href="#" target="_blank" rel="noopener" class="btn btn-green">Google Maps 終點</a>
+        </div>
+      </section>
+
+      <!-- Start / Dest Selectors -->
+      <section class="card" style="display:flex; flex-direction:column; gap:9px;">
+        <div>
+          <div class="sec-title">起點（出發位置）</div>
+          <select id="startSelect" class="select-box"></select>
+        </div>
+        <div>
+          <div class="sec-title">
+            <span>目的地（可選地標或直接點地圖）</span>
+          </div>
+          <select id="destSelect" class="select-box"></select>
+        </div>
+      </section>
+
+      <!-- Clutter Simulation & Mirror Fold -->
+      <section class="card" style="display:flex; flex-direction:column; gap:9px;">
+        <div class="sec-title" style="margin-bottom:0;">
+          <span>當地居民雜物／收窄模擬</span>
+          <span id="clutterVal" class="mono" style="color:var(--amber); font-weight:800;">常見雜物 (100%)</span>
+        </div>
+        <div class="pill-row" id="clutterPresets">
+          <button type="button" class="pill" data-cf="0">無雜物</button>
+          <button type="button" class="pill" data-cf="0.5">輕微</button>
+          <button type="button" class="pill active-amber" data-cf="1">常見雜物</button>
+          <button type="button" class="pill" data-cf="1.5">假日擠迫</button>
+        </div>
+        <div class="range-row">
+          <span style="font-size:11.5px; color:var(--muted);">0%</span>
+          <input id="clutterSlider" type="range" min="0" max="180" step="10" value="100" />
+          <span style="font-size:11.5px; color:var(--muted);">180%</span>
+        </div>
+
+        <label class="toggle-row" for="foldMirrorsToggle">
+          <span>
+            <strong style="font-size:12.5px;">摺起側鏡模式</strong>
+            <span style="display:block; font-size:11px; color:var(--muted);">車闊由 2.11m 減至 1.92m（窄街慢駛睇位用）</span>
+          </span>
+          <span class="switch">
+            <input id="foldMirrorsToggle" type="checkbox" />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div class="stat-num" id="cntOk" style="color:var(--green);">—</div>
+            <div class="stat-lbl">可通過段數</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="cntTight" style="color:var(--amber);">—</div>
+            <div class="stat-lbl">窄位／警戒段</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="cntBad" style="color:var(--red);">—</div>
+            <div class="stat-lbl">無法通過段</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vehicle Spec Reference -->
+      <section class="card" style="font-size:12px; display:flex; flex-direction:column; gap:5px;">
+        <div class="sec-title" style="margin-bottom:2px;">F 4204（CC-LSA）參考尺寸</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px 10px;">
+          <div>車型：<strong>Peugeot Rifter / Partner</strong></div>
+          <div>車長：<strong>4.40 m</strong>（L1 標準）</div>
+          <div>車闊（開鏡）：<strong>2.11 m</strong></div>
+          <div>車闊（摺鏡）：<strong>1.92 m</strong></div>
+          <div>車身（不計鏡）：<strong>1.85 m</strong></div>
+          <div>連頂燈車高：<strong>約 2.05 m</strong></div>
+        </div>
+      </section>
+
+      <div class="disclaimer">
+        ⚠️ <strong>重要說明</strong>：道路闊度基於 OpenStreetMap 街道與 687 座建築物輪廓間距估算，並按長洲各街市／舊區雜物習慣預留扣減，僅作<strong>路線評估參考</strong>，並非消防處官方核准緊急車輛通道（EVA）圖則。實際行車須視乎現場攤檔、手推車、停放單車、低垂帆布帳篷及棚架情況，窄位務必慢駛並由地面人員觀察指揮。
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+  (function () {
+    "use strict";
+
+    const STORAGE_KEY = "cc_f4204_nav_v1";
+    let network = null;
+    let map = null;
+    let roadLayer = null;
+    let routeLayer = null;
+    let pinLayer = null;
+    let blockLayer = null;
+
+    let mapMode = "dest"; // dest | start | block
+    let showBlocked = true;
+    let clutterFactor = 1.0;
+    let foldMirrors = false;
+    let startPt = null;
+    let destPt = null;
+    let customBlocks = []; // [{lat, lon, edgeIdx}]
+    let adj = []; // adjacency list
+
+    function loadSaved() {
+      try {
+        const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        if (Array.isArray(s.customBlocks)) customBlocks = s.customBlocks;
+        if (typeof s.clutterFactor === "number") clutterFactor = s.clutterFactor;
+        if (typeof s.foldMirrors === "boolean") foldMirrors = s.foldMirrors;
+      } catch (e) {}
+    }
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ customBlocks, clutterFactor, foldMirrors }));
+      } catch (e) {}
+    }
+
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function distM(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toR = d => d * Math.PI / 180;
+      const p1 = toR(lat1), p2 = toR(lat2);
+      const dp = toR(lat2 - lat1), dl = toR(lon2 - lon1);
+      const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(a));
+    }
+
+    let toastT = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      if (toastT) clearTimeout(toastT);
+      toastT = setTimeout(() => { el.style.display = "none"; }, 2300);
+    }
+
+    // ============ PASSABILITY MODEL ============
+    function getBlockedEdgeSet() {
+      return new Set(customBlocks.map(b => b.edgeIdx));
+    }
+
+    // edge: [u, v, len, hw, rawW, clutterBase, name, note]
+    function evalEdge(edgeIdx, blockedSet) {
+      const e = network.edges[edgeIdx];
+      const hw = e[3];
+      const rawW = e[4];
+      const clutBase = e[5];
+      if (hw === "steps" || blockedSet.has(edgeIdx)) {
+        return { status: "blocked", effW: 0, reason: blockedSet.has(edgeIdx) ? "已標記臨時雜物／封路" : "樓梯無法行車" };
+      }
+      const vehW = foldMirrors ? 1.92 : 2.11;
+      const minPassW = foldMirrors ? 2.04 : 2.20; // bare minimum squeeze
+      const comfortW = vehW + 0.40; // ~20cm clearance each side
+      const effW = Math.max(0, rawW - clutterFactor * clutBase);
+
+      if (effW < minPassW) {
+        return { status: "blocked", effW, reason: `預估淨闊 ${effW.toFixed(2)}m，少於車身所需` };
+      }
+      if (effW < comfortW) {
+        return { status: "tight", effW, reason: `窄位（淨闊約 ${effW.toFixed(2)}m），需慢駛及觀察員睇位` };
+      }
+      return { status: "ok", effW, reason: "" };
+    }
+
+    function nearestNode(lat, lon, allowedSet) {
+      let best = -1, bestD = Infinity;
+      for (let i = 0; i < network.nodes.length; i++) {
+        if (allowedSet && !allowedSet.has(i)) continue;
+        const [nla, nlo] = network.nodes[i];
+        const d = distM(lat, lon, nla, nlo);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      return { nodeIdx: best, dist: bestD };
+    }
+
+    function nearestEdge(lat, lon) {
+      let best = -1, bestD = Infinity;
+      for (let i = 0; i < network.edges.length; i++) {
+        const e = network.edges[i];
+        const [la1, lo1] = network.nodes[e[0]];
+        const [la2, lo2] = network.nodes[e[1]];
+        const d = distM(lat, lon, (la1 + la2) / 2, (lo1 + lo2) / 2);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      return best;
+    }
+
+    // ============ DIJKSTRA ROUTING ============
+    function computeRoute() {
+      if (!network || !startPt || !destPt) return;
+      const blockedSet = getBlockedEdgeSet();
+
+      // Build list of nodes reachable by F4204 from start node
+      const startN = nearestNode(startPt.lat, startPt.lon, null).nodeIdx;
+      const destTargetN = nearestNode(destPt.lat, destPt.lon, null).nodeIdx;
+
+      // Also check closest passable node to start if start clicked inside an alley
+      const passableNodes = new Set();
+      for (let i = 0; i < network.edges.length; i++) {
+        const st = evalEdge(i, blockedSet).status;
+        if (st !== "blocked") {
+          passableNodes.add(network.edges[i][0]);
+          passableNodes.add(network.edges[i][1]);
+        }
+      }
+      const sNode = passableNodes.has(startN) ? startN : nearestNode(startPt.lat, startPt.lon, passableNodes).nodeIdx;
+      const dNode = passableNodes.has(destTargetN) ? destTargetN : nearestNode(destPt.lat, destPt.lon, passableNodes).nodeIdx;
+
+      const N = network.nodes.length;
+      const dist = new Float64Array(N).fill(Infinity);
+      const prevNode = new Int32Array(N).fill(-1);
+      const prevEdge = new Int32Array(N).fill(-1);
+      const visited = new Uint8Array(N);
+      dist[sNode] = 0;
+
+      // Simple binary-free min scan works blazingly fast for N=2696 (~1-3ms)
+      for (let iter = 0; iter < N; iter++) {
+        let u = -1, best = Infinity;
+        for (let i = 0; i < N; i++) {
+          if (!visited[i] && dist[i] < best) { best = dist[i]; u = i; }
+        }
+        if (u === -1) break;
+        visited[u] = 1;
+        const edges = adj[u];
+        for (let k = 0; k < edges.length; k++) {
+          const { to, edgeIdx } = edges[k];
+          if (visited[to]) continue;
+          const ev = evalEdge(edgeIdx, blockedSet);
+          if (ev.status === "blocked") continue;
+          const len = network.edges[edgeIdx][2];
+          // Slightly penalize tight/cluttered segments so wide EVA roads are preferred
+          const cost = ev.status === "tight" ? len * 1.9 + 18 : len;
+          if (dist[u] + cost < dist[to]) {
+            dist[to] = dist[u] + cost;
+            prevNode[to] = u;
+            prevEdge[to] = edgeIdx;
+          }
+        }
+      }
+
+      // If exact dNode unreachable (disconnected island), pick closest reachable node to destination!
+      let finalNode = dNode;
+      let unreachable = dist[dNode] === Infinity;
+      if (unreachable) {
+        let minD = Infinity;
+        for (let i = 0; i < N; i++) {
+          if (dist[i] < Infinity) {
+            const [la, lo] = network.nodes[i];
+            const dd = distM(destPt.lat, destPt.lon, la, lo);
+            if (dd < minD) { minD = dd; finalNode = i; }
+          }
+        }
+      }
+
+      // Reconstruct path
+      const pathNodes = [];
+      const pathEdges = [];
+      let cur = finalNode;
+      while (cur !== -1 && cur !== sNode) {
+        pathNodes.push(cur);
+        pathEdges.push(prevEdge[cur]);
+        cur = prevNode[cur];
+      }
+      pathNodes.push(sNode);
+      pathNodes.reverse();
+      pathEdges.reverse();
+
+      const [endLat, endLon] = network.nodes[finalNode];
+      const walkTail = distM(endLat, endLon, destPt.lat, destPt.lon);
+
+      drawRouteAndSummary(pathNodes, pathEdges, walkTail, blockedSet, endLat, endLon);
+    }
+
+    function drawRouteAndSummary(pathNodes, pathEdges, walkTail, blockedSet, endLat, endLon) {
+      routeLayer.clearLayers();
+      pinLayer.clearLayers();
+
+      let totalLen = 0;
+      let tightCount = 0;
+      let minEffW = 99;
+      let narrowestStreet = "";
+      const streetSet = [];
+      const streetNotes = new Set();
+
+      for (const ei of pathEdges) {
+        const e = network.edges[ei];
+        const ev = evalEdge(ei, blockedSet);
+        totalLen += e[2];
+        if (ev.status === "tight") tightCount++;
+        if (ev.effW < minEffW) {
+          minEffW = ev.effW;
+          narrowestStreet = e[6] || "無名路段";
+        }
+        if (e[6] && streetSet[streetSet.length - 1] !== e[6]) streetSet.push(e[6]);
+        if (e[7]) streetNotes.add(`${e[6] || "路段"}：${e[7]}`);
+      }
+
+      if (pathNodes.length >= 2) {
+        const latlngs = pathNodes.map(i => network.nodes[i]);
+        // Outer white casing for legibility
+        L.polyline(latlngs, { color: "#ffffff", weight: 9, opacity: 0.9, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
+        L.polyline(latlngs, { color: "#0284c7", weight: 5.5, opacity: 0.98, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
+      }
+
+      // Dashed walking tail if F4204 cannot reach the exact destination
+      if (walkTail > 15) {
+        L.polyline([[endLat, endLon], [destPt.lat, destPt.lon]], {
+          color: "#7c3aed", weight: 4, dashArray: "6 7", opacity: 0.95
+        }).addTo(routeLayer);
+        const dropIcon = L.divIcon({ className: "", html: `<div class="pin-label pin-drop">落車點</div>`, iconAnchor: [24, 12] });
+        L.marker([endLat, endLon], { icon: dropIcon, zIndexOffset: 650 }).addTo(pinLayer);
+      }
+
+      // Start & Dest Pins
+      const sIcon = L.divIcon({ className: "", html: `<div class="pin-label pin-start">起</div>`, iconAnchor: [14, 14] });
+      L.marker([startPt.lat, startPt.lon], { icon: sIcon, zIndexOffset: 800 }).bindPopup(`起點：${esc(startPt.name)}`).addTo(pinLayer);
+      const dIcon = L.divIcon({ className: "", html: `<div class="pin-label pin-end">終</div>`, iconAnchor: [14, 14] });
+      L.marker([destPt.lat, destPt.lon], { icon: dIcon, zIndexOffset: 820 }).bindPopup(`終點：${esc(destPt.name)}`).addTo(pinLayer);
+
+      // Update Summary Card
+      const driveMin = Math.max(1, Math.round(totalLen / (tightCount > 0 ? 180 : 280))); // ~11-17 km/h realistic Cheung Chau speed
+      const badgeEl = document.getElementById("routeBadge");
+      const metricsEl = document.getElementById("routeMetrics");
+      const detailsEl = document.getElementById("routeDetails");
+      const warnEl = document.getElementById("routeWarnings");
+
+      if (walkTail > 25) {
+        badgeEl.className = "badge badge-bad";
+        badgeEl.textContent = "終點需步行接駁";
+      } else if (tightCount > 0) {
+        badgeEl.className = "badge badge-tight";
+        badgeEl.textContent = `含 ${tightCount} 段窄位`;
+      } else {
+        badgeEl.className = "badge badge-ok";
+        badgeEl.textContent = "順暢可通";
+      }
+
+      const distLabel = totalLen < 1000 ? `${Math.round(totalLen)} 米` : `${(totalLen / 1000).toFixed(2)} 公里`;
+      metricsEl.innerHTML = `
+        <span class="route-big">${distLabel}</span>
+        <span style="font-size:13px; color:var(--muted); font-weight:600;">行車約 ${driveMin} 分鐘</span>
+        ${minEffW < 90 ? `<span class="mono" style="font-size:12px; color:var(--muted);">最窄約 ${minEffW.toFixed(2)}m（${esc(narrowestStreet)}）</span>` : ""}
+      `;
+
+      detailsEl.textContent = streetSet.length > 0
+        ? `途經：${streetSet.slice(0, 10).join(" → ")}${streetSet.length > 10 ? " …" : ""}`
+        : "已位於可到達點附近。";
+
+      const warns = [];
+      if (walkTail > 25) {
+        const wMin = Math.max(1, Math.round(walkTail / 65));
+        warns.push(`<div class="err-box">🚶 <strong>終點位於窄巷／樓梯或雜物阻擋區</strong>，F 4204 最近可停至紫色「落車點」（距離終點約 <strong>${Math.round(walkTail)} 米</strong>，步行約 ${wMin} 分鐘，建議帶備手推擔架／工具）。</div>`);
+      }
+      if (tightCount > 0) {
+        warns.push(`<div class="warn-box">⚠️ <strong>路線包含 ${tightCount} 段窄位／常見雜物路段</strong>（最窄：${esc(narrowestStreet)} 約 ${minEffW.toFixed(2)}m）。建議${foldMirrors ? "保持摺起側鏡" : "預早摺起側鏡"}，慢駛並安排觀察員睇位！</div>`);
+      }
+      if (streetNotes.size > 0) {
+        warns.push(`<div style="font-size:11.5px; color:var(--muted); line-height:1.45;">${[...streetNotes].slice(0, 3).map(esc).join("<br/>")}</div>`);
+      }
+      warnEl.innerHTML = warns.join("");
+
+      document.getElementById("gmapsDestBtn").href = `https://www.google.com/maps/search/?api=1&query=${destPt.lat},${destPt.lon}`;
+    }
+
+    // ============ DRAW ENTIRE ISLAND NETWORK ============
+    function drawNetwork() {
+      if (!roadLayer || !network) return;
+      roadLayer.clearLayers();
+      const blockedSet = getBlockedEdgeSet();
+
+      let ok = 0, tight = 0, bad = 0;
+      // Draw blocked first, then ok, then tight on top so warnings are visible
+      const drawQueue = [];
+      for (let i = 0; i < network.edges.length; i++) {
+        const e = network.edges[i];
+        const ev = evalEdge(i, blockedSet);
+        if (ev.status === "ok") ok++;
+        else if (ev.status === "tight") tight++;
+        else bad++;
+        drawQueue.push({ e, ev, i });
+      }
+
+      const order = { blocked: 0, ok: 1, tight: 2 };
+      drawQueue.sort((a, b) => order[a.ev.status] - order[b.ev.status]);
+
+      for (const { e, ev, i } of drawQueue) {
+        if (ev.status === "blocked" && !showBlocked) continue;
+        const p1 = network.nodes[e[0]], p2 = network.nodes[e[1]];
+        const color = ev.status === "ok" ? "#16a34a" : ev.status === "tight" ? "#f59e0b" : "#dc2626";
+        const weight = ev.status === "ok" ? 3.5 : ev.status === "tight" ? 4.2 : 2.1;
+        const opacity = ev.status === "blocked" ? 0.45 : 0.88;
+        const line = L.polyline([p1, p2], { color, weight, opacity, lineCap: "round" });
+        const statusLabel = ev.status === "ok" ? "🟢 可通過" : ev.status === "tight" ? "🟡 窄位／小心雜物" : "🔴 不可通過";
+        line.bindPopup(`
+          <div style="min-width:170px;line-height:1.45;font-size:12.5px;">
+            <strong>${esc(e[6] || "無名小路／通道")}</strong><br/>
+            <span>${statusLabel}</span><br/>
+            <span>原始估算闊度：${e[4].toFixed(2)}m</span><br/>
+            <span>雜物扣減後：<strong>${ev.effW.toFixed(2)}m</strong></span>
+            ${e[7] ? `<div style="margin-top:4px;color:#b45309;">提示：${esc(e[7])}</div>` : ""}
+          </div>
+        `);
+        line.addTo(roadLayer);
+      }
+
+      document.getElementById("cntOk").textContent = ok.toLocaleString();
+      document.getElementById("cntTight").textContent = tight.toLocaleString();
+      document.getElementById("cntBad").textContent = bad.toLocaleString();
+    }
+
+    function drawBlocks() {
+      blockLayer.clearLayers();
+      for (let i = 0; i < customBlocks.length; i++) {
+        const b = customBlocks[i];
+        const ic = L.divIcon({ className: "", html: `<div class="pin-block">!</div>`, iconSize: [24, 24], iconAnchor: [12, 12] });
+        const m = L.marker([b.lat, b.lon], { icon: ic, zIndexOffset: 900 });
+        m.bindPopup(`
+          <div style="font-size:12.5px;">
+            <strong>🚧 臨時雜物／封路標記</strong><br/>
+            <span style="color:#64748b;">已自動將此路段排除於路線外</span><br/>
+            <button type="button" onclick="window.__removeBlock(${i})" style="margin-top:6px;padding:4px 9px;background:#dc2626;color:#fff;border:0;border-radius:6px;cursor:pointer;font-size:12px;">移除此標記</button>
+          </div>
+        `);
+        m.addTo(blockLayer);
+      }
+      document.getElementById("blockCount").textContent = customBlocks.length;
+      document.getElementById("clearBlocksBtn").style.display = customBlocks.length > 0 ? "inline" : "none";
+    }
+
+    window.__removeBlock = function (idx) {
+      customBlocks.splice(idx, 1);
+      saveState();
+      drawBlocks();
+      drawNetwork();
+      computeRoute();
+      map.closePopup();
+      showToast("已移除臨時路障標記");
+    };
+
+    // ============ MAP & UI INIT ============
+    function initMap() {
+      map = L.map("map", { zoomControl: true }).setView([22.2088, 114.0282], 16);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap | 長洲 F4204 輔助導航"
+      }).addTo(map);
+      roadLayer = L.layerGroup().addTo(map);
+      routeLayer = L.layerGroup().addTo(map);
+      blockLayer = L.layerGroup().addTo(map);
+      pinLayer = L.layerGroup().addTo(map);
+
+      map.on("click", (evt) => {
+        if (!network) return;
+        const { lat, lng } = evt.latlng;
+        if (mapMode === "dest") {
+          destPt = { name: `地圖位置 (${lat.toFixed(4)}, ${lng.toFixed(4)})`, lat, lon: lng };
+          computeRoute();
+          showToast("已更新目的地並重新規劃路線");
+        } else if (mapMode === "start") {
+          startPt = { name: `地圖位置 (${lat.toFixed(4)}, ${lng.toFixed(4)})`, lat, lon: lng };
+          computeRoute();
+          showToast("已更新起點並重新規劃路線");
+        } else if (mapMode === "block") {
+          const ei = nearestEdge(lat, lng);
+          if (ei >= 0) {
+            customBlocks.push({ lat, lon: lng, edgeIdx: ei });
+            saveState();
+            drawBlocks();
+            drawNetwork();
+            computeRoute();
+            showToast(`已標記臨時雜物封路：${network.edges[ei][6] || "該路段"}`);
+          }
+        }
+      });
+    }
+
+    function updateClutterUI() {
+      const pct = Math.round(clutterFactor * 100);
+      let label = "自訂";
+      if (clutterFactor === 0) label = "無雜物";
+      else if (Math.abs(clutterFactor - 0.5) < 0.01) label = "輕微雜物";
+      else if (Math.abs(clutterFactor - 1.0) < 0.01) label = "常見雜物";
+      else if (Math.abs(clutterFactor - 1.5) < 0.01) label = "假日擠迫";
+      document.getElementById("clutterVal").textContent = `${label} (${pct}%)`;
+      document.getElementById("clutterSlider").value = pct;
+      document.querySelectorAll("#clutterPresets button").forEach(b => {
+        b.classList.toggle("active-amber", Math.abs(parseFloat(b.dataset.cf) - clutterFactor) < 0.01);
+      });
+    }
+
+    document.querySelectorAll("#clutterPresets button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        clutterFactor = parseFloat(btn.dataset.cf);
+        saveState();
+        updateClutterUI();
+        drawNetwork();
+        computeRoute();
+      });
+    });
+
+    document.getElementById("clutterSlider").addEventListener("input", (e) => {
+      clutterFactor = Number(e.target.value) / 100;
+      saveState();
+      updateClutterUI();
+      drawNetwork();
+      computeRoute();
+    });
+
+    document.getElementById("foldMirrorsToggle").addEventListener("change", (e) => {
+      foldMirrors = e.target.checked;
+      saveState();
+      drawNetwork();
+      computeRoute();
+      showToast(foldMirrors ? "已切換摺鏡模式（1.92m）" : "已恢復展開側鏡（2.11m）");
+    });
+
+    document.getElementById("toggleBlockedBtn").addEventListener("click", (e) => {
+      showBlocked = !showBlocked;
+      e.currentTarget.textContent = showBlocked ? "隱藏紅線" : "顯示紅線";
+      drawNetwork();
+    });
+
+    document.querySelectorAll("[data-mapmode]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        mapMode = btn.dataset.mapmode;
+        document.querySelectorAll("[data-mapmode]").forEach(b => b.classList.toggle("active", b === btn));
+        showToast(mapMode === "dest" ? "點地圖任意位置設定目的地" : mapMode === "start" ? "點地圖任意位置設定起點" : "點地圖任意路段標記臨時雜物封路");
+      });
+    });
+
+    document.getElementById("clearBlocksBtn").addEventListener("click", () => {
+      customBlocks = [];
+      saveState();
+      drawBlocks();
+      drawNetwork();
+      computeRoute();
+      showToast("已清除所有臨時路障標記");
+    });
+
+    document.getElementById("gpsStartBtn").addEventListener("click", () => {
+      if (!navigator.geolocation) { showToast("此裝置唔支援 GPS"); return; }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          startPt = { name: "我嘅目前位置", lat: pos.coords.latitude, lon: pos.coords.longitude };
+          map.setView([startPt.lat, startPt.lon], 16);
+          computeRoute();
+          showToast("已將 GPS 位置設為起點");
+        },
+        () => showToast("未能取得定位權限"),
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    async function boot() {
+      loadSaved();
+      document.getElementById("foldMirrorsToggle").checked = foldMirrors;
+      updateClutterUI();
+      initMap();
+      try {
+        const resp = await fetch("./network.json");
+        network = await resp.json();
+        adj = Array.from({ length: network.nodes.length }, () => []);
+        network.edges.forEach((e, idx) => {
+          adj[e[0]].push({ to: e[1], edgeIdx: idx });
+          adj[e[1]].push({ to: e[0], edgeIdx: idx });
+        });
+
+        const sSel = document.getElementById("startSelect");
+        const dSel = document.getElementById("destSelect");
+        const opts = network.landmarks.map((l, i) => `<option value="${i}">${esc(l.name)}</option>`).join("");
+        sSel.innerHTML = opts;
+        dSel.innerHTML = opts;
+        sSel.value = "0"; // 長洲滅火輪消防局（F4204 駐地）
+        dSel.value = "2"; // 長洲醫院
+
+        startPt = network.landmarks[0];
+        destPt = network.landmarks[2];
+
+        sSel.addEventListener("change", () => {
+          startPt = network.landmarks[Number(sSel.value)];
+          computeRoute();
+        });
+        dSel.addEventListener("change", () => {
+          destPt = network.landmarks[Number(dSel.value)];
+          map.panTo([destPt.lat, destPt.lon]);
+          computeRoute();
+        });
+
+        drawNetwork();
+        drawBlocks();
+        computeRoute();
+      } catch (e) {
+        showToast("載入長洲地圖數據失敗");
+      }
+    }
+
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").then(r => r.update().catch(() => {})).catch(() => {});
+      });
+    }
+
+    boot();
+  })();
+  </script>
+</body>
+</html>
