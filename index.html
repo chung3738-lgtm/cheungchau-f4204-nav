@@ -219,6 +219,51 @@
       padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
       box-shadow: 0 8px 22px rgba(0,0,0,0.35); display: none; white-space: nowrap;
     }
+
+    /* Address Search Bar */
+    .addr-shell {
+      max-width: 1280px; margin: 0 auto; padding: 10px 10px 0;
+    }
+    @media (min-width: 960px) {
+      .addr-shell { padding: 12px 14px 0; }
+    }
+    .addr-card {
+      position: relative; background: var(--card); border: 1.5px solid var(--border);
+      border-radius: 14px; padding: 8px; box-shadow: var(--shadow);
+      display: flex; gap: 7px; align-items: center;
+    }
+    .addr-card:focus-within { border-color: var(--route); box-shadow: 0 0 0 3px color-mix(in srgb, var(--route) 18%, transparent); }
+    .addr-input-wrap { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+    .addr-icon { position: absolute; left: 9px; color: var(--muted); display: flex; pointer-events: none; }
+    .addr-input {
+      width: 100%; padding: 8px 30px 8px 32px; font-size: 14.5px; outline: none;
+      background: transparent; color: var(--fg);
+    }
+    .addr-clear {
+      position: absolute; right: 2px; width: 26px; height: 26px; border-radius: 999px;
+      display: none; align-items: center; justify-content: center; color: var(--muted); font-size: 17px;
+    }
+    .addr-clear:hover { background: var(--subtle); color: var(--fg); }
+    .addr-go {
+      padding: 9px 14px; border-radius: 10px; font-size: 13.5px; font-weight: 800;
+      background: var(--route); color: #fff; white-space: nowrap; flex-shrink: 0;
+    }
+    .addr-go:disabled { opacity: 0.6; cursor: wait; }
+    .addr-suggest {
+      position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 950;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.25); max-height: 290px; overflow-y: auto;
+      display: none;
+    }
+    .addr-opt {
+      width: 100%; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .addr-opt:last-child { border-bottom: 0; }
+    .addr-opt:hover, .addr-opt:focus { background: var(--subtle); outline: none; }
+    .addr-opt-title { font-size: 13.5px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .addr-opt-sub { font-size: 11.5px; color: var(--muted); }
+    .addr-opt-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--amber-bg); color: var(--amber); flex-shrink: 0; }
   </style>
 </head>
 <body>
@@ -238,6 +283,21 @@
       <span class="spec-pill">車闊 2.11m（摺鏡 1.92m）· 長 4.40m</span>
     </div>
   </header>
+
+  <!-- Prominent Address Search Bar -->
+  <div class="addr-shell">
+    <div class="addr-card" id="addrCard">
+      <div class="addr-input-wrap">
+        <span class="addr-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </span>
+        <input id="addrInput" type="search" class="addr-input" autocomplete="off" placeholder="輸入長洲地址、大廈或街名（例：大新街 45 號）" />
+        <button id="addrClearBtn" type="button" class="addr-clear" aria-label="清除地址">×</button>
+      </div>
+      <button id="addrGoBtn" type="button" class="addr-go">規劃路線</button>
+      <div id="addrSuggest" class="addr-suggest" role="listbox"></div>
+    </div>
+  </div>
 
   <main class="shell">
     <!-- Map first on mobile so driver immediately sees the island -->
@@ -855,6 +915,181 @@
       );
     });
 
+    // ============ ADDRESS SEARCH (HK Gov ALS + Offline CC Streets) ============
+    let streetIndex = []; // [{name, lat, lon}]
+    let addrTimer = null;
+
+    function buildStreetIndex() {
+      const buckets = new Map();
+      for (const e of network.edges) {
+        const nm = (e[6] || "").trim();
+        if (!nm) continue;
+        const [la1, lo1] = network.nodes[e[0]];
+        const [la2, lo2] = network.nodes[e[1]];
+        const cur = buckets.get(nm) || { sumLa: 0, sumLo: 0, cnt: 0 };
+        cur.sumLa += (la1 + la2) / 2;
+        cur.sumLo += (lo1 + lo2) / 2;
+        cur.cnt += 1;
+        buckets.set(nm, cur);
+      }
+      streetIndex = [...buckets.entries()].map(([name, v]) => ({
+        name,
+        lat: v.sumLa / v.cnt,
+        lon: v.sumLo / v.cnt
+      }));
+    }
+
+    function inCheungChau(lat, lon) {
+      return lat >= 22.195 && lat <= 22.226 && lon >= 114.015 && lon <= 114.045;
+    }
+
+    async function searchCCAddresses(query) {
+      const q = query.trim();
+      if (!q) return [];
+      const out = [];
+
+      // 1) Offline instant matches from landmarks & streetIndex
+      if (network) {
+        for (const l of network.landmarks) {
+          if (l.name.toLowerCase().includes(q.toLowerCase())) {
+            out.push({ name: l.name, sub: "長洲地標（即時定位）", lat: l.lat, lon: l.lon, tag: "地標" });
+          }
+        }
+        for (const st of streetIndex) {
+          if (st.name.toLowerCase().includes(q.toLowerCase()) && out.length < 6) {
+            out.push({ name: st.name, sub: "長洲街道中心點（可離線搜尋）", lat: st.lat, lon: st.lon, tag: "街道" });
+          }
+        }
+      }
+
+      // 2) Exact door-number & building lookup via HK Gov ALS API
+      try {
+        const alsQ = q.includes("長洲") || q.toLowerCase().includes("cheung chau") ? q : `長洲 ${q}`;
+        const url = `https://www.als.gov.hk/lookup?q=${encodeURIComponent(alsQ)}&n=8`;
+        const resp = await fetch(url, { headers: { Accept: "application/json" } });
+        if (resp.ok) {
+          const data = await resp.json();
+          const list = data.SuggestedAddress || [];
+          const alsHits = [];
+          for (const item of list) {
+            const pa = item.Address && item.Address.PremisesAddress;
+            if (!pa || !pa.GeospatialInformation) continue;
+            const lat = parseFloat(pa.GeospatialInformation.Latitude);
+            const lon = parseFloat(pa.GeospatialInformation.Longitude);
+            if (!isFinite(lat) || !isFinite(lon) || !inCheungChau(lat, lon)) continue;
+            const chi = pa.ChiPremisesAddress || {};
+            const st = chi.ChiStreet || {};
+            const bldg = chi.BuildingName || "";
+            const est = (chi.ChiEstate && chi.ChiEstate.EstateName) || "";
+            const stFull = (st.StreetName || "") + (st.BuildingNoFrom ? `${st.BuildingNoFrom}號` : "");
+            const title = bldg || est || stFull || q;
+            const sub = bldg && stFull ? `長洲 · ${stFull}` : "長洲精準門牌／大廈";
+            if (!alsHits.some(h => h.name === title && distM(h.lat, h.lon, lat, lon) < 18)) {
+              alsHits.push({ name: title, sub, lat, lon, tag: "門牌" });
+            }
+          }
+          // Prioritize exact ALS building/door hits at the top
+          return [...alsHits, ...out.filter(o => !alsHits.some(a => a.name === o.name))].slice(0, 8);
+        }
+      } catch (e) {
+        // Offline fallback returns `out` cleanly
+      }
+      return out.slice(0, 8);
+    }
+
+    const addrInput = document.getElementById("addrInput");
+    const addrClear = document.getElementById("addrClearBtn");
+    const addrSuggest = document.getElementById("addrSuggest");
+    const addrGo = document.getElementById("addrGoBtn");
+
+    function updateAddrClear() {
+      addrClear.style.display = addrInput.value.trim() ? "flex" : "none";
+    }
+
+    function applySearchedDest(pick) {
+      addrSuggest.style.display = "none";
+      addrInput.value = pick.name;
+      updateAddrClear();
+      destPt = { name: pick.name, lat: pick.lat, lon: pick.lon };
+      window.__initialRouteFitted = false; // re-fit full route to new address
+      computeRoute();
+      showToast(`已規劃往「${pick.name}」嘅路線`);
+      if (window.innerWidth < 960) {
+        document.getElementById("map").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+
+    function renderAddrSuggest(items) {
+      if (!items.length) {
+        addrSuggest.style.display = "none";
+        return;
+      }
+      addrSuggest.innerHTML = items.map((it, i) => `
+        <button type="button" class="addr-opt" data-aidx="${i}">
+          <div class="addr-opt-title">
+            <span>${esc(it.name)}</span>
+            <span class="addr-opt-tag">${esc(it.tag)}</span>
+          </div>
+          <div class="addr-opt-sub">${esc(it.sub)}</div>
+        </button>
+      `).join("");
+      addrSuggest.style.display = "block";
+      addrSuggest.querySelectorAll("[data-aidx]").forEach(btn => {
+        btn.addEventListener("click", () => applySearchedDest(items[Number(btn.dataset.aidx)]));
+      });
+    }
+
+    addrInput.addEventListener("input", () => {
+      updateAddrClear();
+      if (addrTimer) clearTimeout(addrTimer);
+      const q = addrInput.value.trim();
+      if (!q) { addrSuggest.style.display = "none"; return; }
+      addrTimer = setTimeout(async () => {
+        renderAddrSuggest(await searchCCAddresses(q));
+      }, 260);
+    });
+
+    addrClear.addEventListener("click", () => {
+      addrInput.value = "";
+      updateAddrClear();
+      addrSuggest.style.display = "none";
+      addrInput.focus();
+    });
+
+    async function submitAddrSearch() {
+      const q = addrInput.value.trim();
+      addrSuggest.style.display = "none";
+      if (!q) {
+        showToast("請輸入長洲地址、大廈或街名");
+        addrInput.focus();
+        return;
+      }
+      addrGo.disabled = true;
+      addrGo.textContent = "搜尋中…";
+      try {
+        const hits = await searchCCAddresses(q);
+        if (!hits.length) {
+          showToast("長洲範圍搵唔到呢個地址，試下簡化街名或門牌");
+        } else {
+          applySearchedDest(hits[0]);
+        }
+      } finally {
+        addrGo.disabled = false;
+        addrGo.textContent = "規劃路線";
+      }
+    }
+
+    addrGo.addEventListener("click", submitAddrSearch);
+    addrInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submitAddrSearch();
+      }
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#addrCard")) addrSuggest.style.display = "none";
+    });
+
     async function boot() {
       loadSaved();
       document.getElementById("foldMirrorsToggle").checked = foldMirrors;
@@ -863,6 +1098,7 @@
       try {
         const resp = await fetch("./network.json");
         network = await resp.json();
+        buildStreetIndex();
         adj = Array.from({ length: network.nodes.length }, () => []);
         network.edges.forEach((e, idx) => {
           adj[e[0]].push({ to: e[1], edgeIdx: idx });
@@ -882,11 +1118,12 @@
 
         sSel.addEventListener("change", () => {
           startPt = network.landmarks[Number(sSel.value)];
+          window.__initialRouteFitted = false;
           computeRoute();
         });
         dSel.addEventListener("change", () => {
           destPt = network.landmarks[Number(dSel.value)];
-          map.panTo([destPt.lat, destPt.lon]);
+          window.__initialRouteFitted = false;
           computeRoute();
         });
 

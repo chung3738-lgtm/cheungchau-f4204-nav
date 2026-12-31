@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cc-f4204-nav-v2';
+const CACHE_NAME = 'cc-f4204-nav-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -25,7 +25,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  if (event.request.url.includes('tile.openstreetmap.org')) return;
+  if (event.request.url.includes('tile.openstreetmap.org') || event.request.url.includes('als.gov.hk')) return;
   event.respondWith(
     fetch(event.request)
       .then((resp) => {
