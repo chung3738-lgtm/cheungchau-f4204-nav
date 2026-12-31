@@ -553,13 +553,16 @@
         return;
       }
       const zoom = map.getZoom();
-      if (zoom < 17) {
+      const minZ = window.innerWidth < 640 ? 18 : 17;
+      if (zoom < minZ) {
         status.innerHTML = `<button type="button" onclick="window.__zoomHouses()" style="color:var(--blue);text-decoration:underline;font-weight:700;">放大顯示 1,975 個門牌</button>`;
         return;
       }
       const b = map.getBounds();
       let shown = 0;
-      const cap = zoom >= 18 ? 450 : 220;
+      const cap = zoom >= 19 ? 450 : zoom >= 18 ? 280 : 220;
+      const usedPts = [];
+      const minPxGap = zoom >= 19 ? 0 : (zoom === 18 ? 18 : 22);
       for (let i = 0; i < housesData.length; i++) {
         const h = housesData[i];
         if (!b.contains([h[0], h[1]])) continue;
@@ -567,6 +570,18 @@
         const extra = h[4] || "";
         const label = doorNo || (zoom >= 18 && extra ? extra.slice(0, 4) : "");
         if (!label) continue;
+        if (minPxGap > 0) {
+          const px = map.latLngToContainerPoint([h[0], h[1]]);
+          let collide = false;
+          for (let j = 0; j < usedPts.length; j++) {
+            const q = usedPts[j];
+            if (Math.abs(px.x - q.x) < minPxGap * 1.45 && Math.abs(px.y - q.y) < minPxGap * 0.9) {
+              collide = true; break;
+            }
+          }
+          if (collide) continue;
+          usedPts.push(px);
+        }
         if (shown >= cap) break;
         shown++;
         const isNamed = !doorNo && !!extra;
