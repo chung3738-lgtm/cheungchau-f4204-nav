@@ -239,13 +239,15 @@
     }
 
     .dest-pin {
-      padding: 3px 8px; border-radius: 999px; font-weight: 800; font-size: 11.5px;
+      display: inline-block; width: max-content;
+      padding: 3px 9px; border-radius: 999px; font-weight: 800; font-size: 11.5px; line-height: 1.25;
       background: #e11d48; color: #fff; border: 2px solid #fff;
       box-shadow: 0 2px 8px rgba(0,0,0,0.35); white-space: nowrap;
       transform: translate(-50%, -50%);
     }
     .start-pin {
-      padding: 3px 7px; border-radius: 999px; font-weight: 800; font-size: 11px;
+      display: inline-block; width: max-content;
+      padding: 3px 8px; border-radius: 999px; font-weight: 800; font-size: 11px; line-height: 1.25;
       background: #0284c7; color: #fff; border: 2px solid #fff;
       box-shadow: 0 2px 6px rgba(0,0,0,0.3); white-space: nowrap;
       transform: translate(-50%, -50%);
@@ -515,12 +517,12 @@
 
       // Start marker (only show label if not using live pulsing GPS dot)
       if (!gpsPos || !gpsPos.inCC || startPt.name !== "我目前位置") {
-        const sIcon = L.divIcon({ className: "", html: `<div class="start-pin">起點</div>`, iconAnchor: [18, 12] });
+        const sIcon = L.divIcon({ className: "", html: `<div class="start-pin">起點</div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
         L.marker([startPt.lat, startPt.lon], { icon: sIcon, zIndexOffset: 700 }).addTo(pinLayer);
       }
 
       // Dest marker
-      const dIcon = L.divIcon({ className: "", html: `<div class="dest-pin">終點</div>`, iconAnchor: [20, 12] });
+      const dIcon = L.divIcon({ className: "", html: `<div class="dest-pin">終點</div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
       L.marker([destPt.lat, destPt.lon], { icon: dIcon, zIndexOffset: 800 })
         .bindPopup(`<strong>${esc(destPt.name)}</strong>`).addTo(pinLayer);
 
