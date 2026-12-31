@@ -598,7 +598,7 @@
       }
 
       // Dashed walking tail if F4204 cannot reach the exact destination
-      if (walkTail > 15) {
+      if (walkTail > 25) {
         L.polyline([[endLat, endLon], [destPt.lat, destPt.lon]], {
           color: "#7c3aed", weight: 4, dashArray: "6 7", opacity: 0.95
         }).addTo(routeLayer);
@@ -611,6 +611,15 @@
       L.marker([startPt.lat, startPt.lon], { icon: sIcon, zIndexOffset: 800 }).bindPopup(`起點：${esc(startPt.name)}`).addTo(pinLayer);
       const dIcon = L.divIcon({ className: "", html: `<div class="pin-label pin-end">終</div>`, iconAnchor: [14, 14] });
       L.marker([destPt.lat, destPt.lon], { icon: dIcon, zIndexOffset: 820 }).bindPopup(`終點：${esc(destPt.name)}`).addTo(pinLayer);
+
+      // Fit full route once on first load
+      if (!window.__initialRouteFitted && pathNodes.length >= 2) {
+        window.__initialRouteFitted = true;
+        const b = L.latLngBounds(pathNodes.map(i => network.nodes[i]));
+        b.extend([startPt.lat, startPt.lon]);
+        b.extend([destPt.lat, destPt.lon]);
+        map.fitBounds(b, { padding: [38, 38], maxZoom: 16 });
+      }
 
       // Update Summary Card
       const driveMin = Math.max(1, Math.round(totalLen / (tightCount > 0 ? 180 : 280))); // ~11-17 km/h realistic Cheung Chau speed
