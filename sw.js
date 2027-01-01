@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cc-walk-nav-v11';
+const CACHE_NAME = 'cc-walk-nav-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -26,7 +26,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  if (event.request.url.includes('tile.openstreetmap.org') || event.request.url.includes('als.gov.hk')) return;
+  const u = event.request.url;
+  if (u.includes('tile.openstreetmap.org') || u.includes('als.gov.hk') || u.includes('hkmapservice.gov.hk') || u.includes('arcgisonline.com')) return;
   event.respondWith(
     fetch(event.request)
       .then((resp) => {
