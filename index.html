@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="長洲導航" />
-  <title>長洲門牌步行導航 — 定位羅盤 + 逐個街口實景箭嘴</title>
+  <title>長洲導航 — 正面向上步行地圖</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="./icon-192.png" />
@@ -16,7 +16,7 @@
   <style>
     :root {
       color-scheme: light dark;
-      --bg: #f6f8fa;
+      --bg: #f1f5f9;
       --card: #ffffff;
       --subtle: #f1f5f9;
       --border: #e2e8f0;
@@ -28,15 +28,17 @@
       --amber: #d97706;
       --amber-bg: rgba(245, 158, 11, 0.16);
       --rose: #e11d48;
-      --shadow: 0 2px 14px rgba(15, 23, 42, 0.08);
+      --shadow: 0 4px 18px rgba(15, 23, 42, 0.12);
+      --topbar-h: 58px;
+      --bar-h: 74px;
     }
     @media (prefers-color-scheme: dark) {
       :root {
         --bg: #0b1120;
         --card: #131b2e;
-        --subtle: #1c273d;
-        --border: #25334a;
-        --fg: #f1f5f9;
+        --subtle: #1e293b;
+        --border: #273549;
+        --fg: #f8fafc;
         --muted: #94a3b8;
         --blue: #38bdf8;
         --blue-bg: rgba(56, 189, 248, 0.16);
@@ -44,82 +46,77 @@
         --amber: #fbbf24;
         --amber-bg: rgba(251, 191, 36, 0.16);
         --rose: #fb7185;
-        --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+        --shadow: 0 6px 24px rgba(0, 0, 0, 0.42);
       }
-      .leaflet-tile-pane { filter: brightness(0.86) contrast(1.06) invert(0.92) hue-rotate(180deg); }
+      .leaflet-tile-pane { filter: brightness(0.88) contrast(1.06) invert(0.92) hue-rotate(180deg); }
     }
 
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
-      margin: 0; padding: 0; background: var(--bg); color: var(--fg);
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--fg);
       font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
-      font-size: 14px; line-height: 1.45; overflow-x: hidden; max-width: 100%;
+      font-size: 14px; line-height: 1.4; overflow: hidden;
       -webkit-tap-highlight-color: transparent;
     }
     button, input { font: inherit; color: inherit; background: transparent; border: 0; }
     button { cursor: pointer; }
     a { color: inherit; text-decoration: none; }
 
-    /* Sticky Topbar + Search */
+    /* Full-viewport clean app frame */
+    .app-frame {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      background: var(--bg);
+    }
+
+    /* Ultra-compact single-row top bar */
     .topbar {
-      position: sticky; top: 0; z-index: 40;
-      background: color-mix(in srgb, var(--card) 95%, transparent);
+      flex-shrink: 0; z-index: 40;
+      background: color-mix(in srgb, var(--card) 96%, transparent);
       backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      padding-top: env(safe-area-inset-top);
+      padding: max(7px, env(safe-area-inset-top)) 10px 7px;
     }
-    .topbar-inner {
-      max-width: 1200px; margin: 0 auto; padding: 8px 12px;
-      display: flex; flex-direction: column; gap: 7px;
+    .topbar-row {
+      max-width: 1400px; margin: 0 auto;
+      display: flex; align-items: center; gap: 7px;
     }
-    .head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .brand-icon {
-      width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
-      background: #0284c7; color: #fff;
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
-    }
-    .brand-title { font-size: 15.5px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
-    .brand-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-    .gps-pill {
-      padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
-      border: 1px solid var(--border); background: var(--subtle); color: var(--fg);
-      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
-      transition: all 0.15s ease;
-    }
-    .gps-pill.active { background: var(--blue); color: #fff; border-color: var(--blue); }
-    .gps-pill.off-follow { background: var(--amber); color: #0f172a; border-color: var(--amber); }
-    .gps-dot-ind { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-    .gps-pill.active .gps-dot-ind { background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,0.35); }
-    .gps-pill.off-follow .gps-dot-ind { background: #0f172a; }
-
     .search-box {
-      position: relative; background: var(--bg); border: 1.5px solid var(--border);
-      border-radius: 12px; display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 8px;
+      flex: 1; min-width: 0; position: relative;
+      background: var(--bg); border: 1.5px solid var(--border);
+      border-radius: 12px; display: flex; align-items: center; gap: 5px;
+      padding: 2px 3px 2px 9px; height: 42px;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
     .search-box:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-bg); }
-    .search-input {
-      flex: 1; min-width: 0; padding: 7px 4px; font-size: 14.5px; outline: none;
-    }
+    .search-input { flex: 1; min-width: 0; padding: 6px 2px; font-size: 14px; outline: none; }
+    .search-input::placeholder { color: var(--muted); }
     .clear-btn {
-      width: 26px; height: 26px; border-radius: 50%; display: none;
+      width: 24px; height: 24px; border-radius: 50%; display: none;
       align-items: center; justify-content: center; color: var(--muted); font-size: 17px; flex-shrink: 0;
     }
-    .clear-btn:hover { background: var(--subtle); color: var(--fg); }
     .go-btn {
       background: var(--blue); color: #fff; font-weight: 800; font-size: 13px;
-      padding: 8px 13px; border-radius: 9px; white-space: nowrap; flex-shrink: 0;
+      padding: 0 12px; height: 34px; border-radius: 9px; white-space: nowrap; flex-shrink: 0;
     }
     .go-btn:disabled { opacity: 0.6; cursor: wait; }
 
+    .gps-pill {
+      height: 42px; padding: 0 11px; border-radius: 12px; font-size: 12px; font-weight: 800;
+      border: 1.5px solid var(--border); background: var(--subtle); color: var(--fg);
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0;
+    }
+    .gps-pill.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .gps-pill.off-follow { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
+    .gps-dot-ind { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+    .gps-pill.active .gps-dot-ind { background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,0.35); }
+    .gps-pill.off-follow .gps-dot-ind { background: #0f172a; }
+
     .suggest-list {
-      position: absolute; left: 0; right: 0; top: calc(100% + 5px); z-index: 950;
+      position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 980;
       background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      box-shadow: 0 14px 30px rgba(0,0,0,0.25); max-height: 290px; overflow-y: auto; display: none;
+      box-shadow: 0 14px 32px rgba(0,0,0,0.28); max-height: 280px; overflow-y: auto; display: none;
     }
     .suggest-item {
       width: 100%; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border);
@@ -128,150 +125,183 @@
     .suggest-item:last-child { border-bottom: 0; }
     .suggest-item:hover, .suggest-item:focus { background: var(--subtle); outline: none; }
     .suggest-title { font-size: 13.5px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
-    .suggest-sub { font-size: 11.5px; color: var(--muted); }
-    .suggest-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--amber-bg); color: var(--amber); flex-shrink: 0; }
+    .suggest-sub { font-size: 11px; color: var(--muted); }
+    .suggest-tag { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; background: var(--amber-bg); color: var(--amber); flex-shrink: 0; }
 
-    /* Layout */
-    .shell {
-      max-width: 1200px; margin: 0 auto;
-      padding: 10px 10px max(24px, calc(16px + env(safe-area-inset-bottom)));
-      display: grid; grid-template-columns: 1fr; gap: 10px;
+    /* Main workspace: HUGE map on mobile & desktop */
+    .workspace {
+      flex: 1; min-height: 0; position: relative;
+      display: flex; flex-direction: column;
     }
     @media (min-width: 960px) {
-      .shell { grid-template-columns: 1fr 380px; gap: 14px; padding: 14px; align-items: start; }
-      .side-col { position: sticky; top: 116px; max-height: calc(100vh - 130px); overflow-y: auto; }
+      .workspace { display: grid; grid-template-columns: 1fr 360px; }
     }
-    .map-col, .side-col { min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
 
-    .card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 14px; box-shadow: var(--shadow); padding: 12px 13px; min-width: 0;
+    /* Map viewport fills ALL remaining space */
+    .map-viewport {
+      flex: 1; min-height: 0; position: relative; width: 100%; height: 100%;
+      overflow: hidden; background: var(--subtle);
+      touch-action: none; user-select: none; -webkit-user-select: none;
+      --map-rot: 0deg;
+      --map-counter-rot: 0deg;
+      cursor: grab;
     }
-    .map-card { padding: 0; overflow: hidden; position: relative; }
+    .map-viewport.dragging { cursor: grabbing; }
+    #map {
+      position: absolute; left: 50%; top: 50%;
+      width: 100%; height: 100%; z-index: 1; background: var(--subtle);
+      transform: translate(-50%, -50%) rotate(var(--map-rot, 0deg));
+      transform-origin: 50% 50%;
+      transition: transform 0.2s ease-out;
+      will-change: transform;
+    }
+    .map-viewport.dragging #map { transition: none; }
 
-    /* Next-turn floating bar pinned above map */
+    /* Sleek floating Next-Turn pill overlaid cleanly inside top of map */
     .nav-banner {
       display: none;
-      background: #0f172a; color: #f8fafc;
-      padding: 9px 10px;
+      position: absolute; left: 10px; right: 10px; top: 10px; z-index: 540;
+      background: rgba(15, 23, 42, 0.94); color: #f8fafc;
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(56, 189, 248, 0.6);
+      border-radius: 14px; padding: 8px 9px;
       align-items: center; gap: 9px;
-      border-bottom: 2px solid #0ea5e9;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
     }
     .nav-banner.show { display: flex; }
     .nav-arrow-box {
-      width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0;
+      width: 42px; height: 42px; border-radius: 10px; flex-shrink: 0;
       background: #0284c7; color: #fff;
       display: flex; align-items: center; justify-content: center;
-      font-size: 24px; font-weight: 900; line-height: 1;
-      box-shadow: 0 2px 10px rgba(2,132,199,0.55);
+      box-shadow: 0 2px 8px rgba(2,132,199,0.5);
     }
-    .nav-arrow-box.left { background: #0284c7; }
     .nav-arrow-box.right { background: #d97706; }
     .nav-arrow-box.arrive { background: #16a34a; }
     .nav-banner-mid { flex: 1; min-width: 0; }
-    .nav-banner-title { font-size: 14.5px; font-weight: 800; line-height: 1.25; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .nav-banner-title { font-size: 14px; font-weight: 800; line-height: 1.25; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
     .turn-word {
       display: inline-block; padding: 1px 6px; border-radius: 6px;
-      font-size: 12px; font-weight: 900; line-height: 1.3;
+      font-size: 11.5px; font-weight: 900; line-height: 1.3;
       background: #38bdf8; color: #0f172a;
     }
     .turn-word.right { background: #fbbf24; color: #0f172a; }
     .turn-word.arrive { background: #4ade80; color: #0f172a; }
-    .nav-banner-sub { font-size: 11.5px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-    .nav-banner-btns { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
-    .nav-mini-btn {
-      padding: 4px 8px; border-radius: 7px; font-size: 11px; font-weight: 800;
-      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
-      white-space: nowrap; line-height: 1.25;
+    .nav-banner-sub { font-size: 11px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .nav-banner-btns { display: flex; gap: 5px; flex-shrink: 0; }
+    .nav-icon-btn {
+      width: 36px; height: 36px; border-radius: 10px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 800; line-height: 1.05;
     }
-    .nav-mini-btn.sv { background: #f59e0b; color: #0f172a; }
-    .nav-mini-btn.ar { background: #0ea5e9; color: #fff; }
+    .nav-icon-btn.sv { background: #f59e0b; color: #0f172a; }
+    .nav-icon-btn.ar { background: #0ea5e9; color: #fff; }
 
-    /* Overflow-hidden viewport lets #map rotate freely with zero blank corners */
-    .map-viewport {
-      position: relative; width: 100%; height: 430px; overflow: hidden;
-      background: var(--subtle);
-      --map-rot: 0deg;
-      --map-counter-rot: 0deg;
+    /* Compact floating controls on map edges */
+    .map-bl-controls {
+      position: absolute; left: 10px; bottom: 12px; z-index: 520;
+      display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
     }
-    @media (min-width: 960px) {
-      .map-viewport { height: calc(100vh - 235px); min-height: 480px; }
-    }
-    #map {
-      position: absolute; left: 50%; top: 50%;
-      width: 100%; height: 100%;
-      z-index: 1; background: var(--subtle);
-      transform: translate(-50%, -50%) rotate(var(--map-rot, 0deg));
-      transform-origin: 50% 50%;
-      transition: transform 0.22s ease-out;
-      will-change: transform;
-    }
-    /* Upright fixed top-left controls (zoom + compass heading-up toggle) */
-    .map-tl-controls {
-      position: absolute; left: 10px; top: 10px; z-index: 520;
-      display: flex; flex-direction: column; gap: 7px; align-items: flex-start;
-    }
-    .zoom-stack {
-      display: flex; flex-direction: column; border-radius: 11px; overflow: hidden;
-      background: var(--card); border: 1px solid var(--border);
-      box-shadow: 0 3px 10px rgba(0,0,0,0.2);
-    }
-    .zoom-btn {
-      width: 36px; height: 34px; display: flex; align-items: center; justify-content: center;
-      font-size: 20px; font-weight: 700; color: var(--fg); line-height: 1;
-    }
-    .zoom-btn:first-child { border-bottom: 1px solid var(--border); }
-    .zoom-btn:active { background: var(--subtle); }
     .compass-pill {
-      padding: 5px 9px 5px 6px; border-radius: 999px;
-      background: var(--card); border: 1px solid var(--border);
-      box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+      padding: 6px 10px 6px 7px; border-radius: 999px;
+      background: color-mix(in srgb, var(--card) 94%, transparent);
+      border: 1px solid var(--border);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.22);
       display: inline-flex; align-items: center; gap: 5px;
       font-size: 11.5px; font-weight: 800; color: var(--fg); white-space: nowrap;
     }
     .compass-pill.active { background: #0f172a; color: #f8fafc; border-color: #38bdf8; }
-    .north-needle {
-      width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
-      transition: transform 0.22s ease-out;
+    .north-needle { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.2s ease-out; }
+    .house-pill {
+      padding: 5px 10px; border-radius: 999px;
+      background: color-mix(in srgb, var(--card) 94%, transparent);
+      border: 1px solid var(--border);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.18);
+      font-size: 11.5px; font-weight: 700; color: var(--fg); white-space: nowrap;
     }
+    .house-pill.on { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
 
-    /* Floating map controls */
-    .map-fab-group {
-      position: absolute; right: 10px; bottom: 14px; z-index: 520;
-      display: flex; flex-direction: column; gap: 7px;
+    .map-br-controls {
+      position: absolute; right: 10px; bottom: 12px; z-index: 520;
+      display: flex; flex-direction: column; gap: 7px; align-items: center;
     }
+    .zoom-stack {
+      display: flex; flex-direction: column; border-radius: 12px; overflow: hidden;
+      background: color-mix(in srgb, var(--card) 94%, transparent);
+      border: 1px solid var(--border);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.22);
+    }
+    .zoom-btn {
+      width: 40px; height: 36px; display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 700; color: var(--fg); line-height: 1;
+    }
+    .zoom-btn:first-child { border-bottom: 1px solid var(--border); }
+    .zoom-btn:active { background: var(--subtle); }
     .map-fab {
-      width: 42px; height: 42px; border-radius: 12px;
-      background: var(--card); border: 1px solid var(--border);
+      width: 40px; height: 40px; border-radius: 12px;
+      background: color-mix(in srgb, var(--card) 94%, transparent);
+      border: 1px solid var(--border);
       box-shadow: 0 3px 10px rgba(0,0,0,0.22);
       display: flex; align-items: center; justify-content: center;
-      color: var(--fg); font-size: 12px; font-weight: 800; line-height: 1.1; text-align: center;
+      color: var(--fg); font-size: 11px; font-weight: 800; line-height: 1.05; text-align: center;
     }
     .map-fab.active { background: var(--blue); color: #fff; border-color: var(--blue); }
     .map-fab.ar-fab { background: #0f172a; color: #38bdf8; border-color: #38bdf8; }
 
-    .map-footer {
-      padding: 7px 11px; border-top: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 8px; font-size: 11.5px; color: var(--muted); flex-wrap: wrap;
+    /* Compact Docked Bottom Summary Bar (mobile) / Side Panel (desktop) */
+    .side-panel {
+      flex-shrink: 0; z-index: 35;
+      background: var(--card); border-top: 1px solid var(--border);
+      padding: 9px 12px max(10px, env(safe-area-inset-bottom));
+      display: flex; flex-direction: column; gap: 8px;
+      box-shadow: 0 -4px 18px rgba(0,0,0,0.12);
     }
-    .pill {
-      padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
-      border: 1px solid var(--border); background: var(--subtle); color: var(--fg);
-      white-space: nowrap;
+    @media (min-width: 960px) {
+      .side-panel {
+        border-top: 0; border-left: 1px solid var(--border);
+        box-shadow: none; padding: 12px;
+        height: 100%; overflow-y: auto;
+      }
     }
-    .pill.active-amber { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
 
-    /* Route summary */
-    .route-card { border-left: 4px solid var(--blue); display: flex; flex-direction: column; gap: 8px; }
-    .route-dest { font-size: 15px; font-weight: 800; line-height: 1.25; }
-    .route-big-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-    .route-big { font-size: 25px; font-weight: 900; color: var(--blue); font-variant-numeric: tabular-nums; line-height: 1.1; }
-    .route-dist { font-size: 13.5px; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
-    .route-note { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .summary-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .summary-left { min-width: 0; flex: 1; }
+    .route-dest {
+      font-size: 14.5px; font-weight: 800; line-height: 1.2;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .route-meta-line {
+      display: flex; align-items: baseline; gap: 7px; margin-top: 2px;
+      font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .route-big { font-size: 16px; font-weight: 900; color: var(--blue); font-variant-numeric: tabular-nums; }
+    .summary-btns { display: flex; gap: 6px; flex-shrink: 0; }
+    .pill-btn {
+      padding: 8px 11px; border-radius: 10px; font-size: 12.5px; font-weight: 800;
+      border: 1px solid var(--border); background: var(--subtle); color: var(--fg);
+      white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .pill-btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .pill-btn.green { background: #16a34a; color: #fff; border-color: #16a34a; }
+    .pill-btn.amber { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
+
+    /* Expandable details area (collapsed on mobile by default so map stays huge!) */
+    .drawer-details {
+      display: none; flex-direction: column; gap: 10px;
+      max-height: 52dvh; overflow-y: auto; padding-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+    .side-panel.expanded .drawer-details { display: flex; }
+    @media (min-width: 960px) {
+      .drawer-details { display: flex !important; max-height: none; overflow: visible; border-top: 1px solid var(--border); padding-top: 10px; }
+      #toggleDrawerBtn { display: none; }
+      .route-dest { white-space: normal; }
+    }
+
     .status-banner {
-      padding: 7px 10px; border-radius: 9px; background: var(--blue-bg); color: var(--fg);
-      font-size: 12px; line-height: 1.4; display: none;
+      padding: 6px 9px; border-radius: 9px; background: var(--blue-bg); color: var(--fg);
+      font-size: 11.5px; line-height: 1.4; display: none;
     }
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
     .btn {
@@ -285,58 +315,45 @@
     .btn-amber { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
     .btn-dark { background: #0f172a; color: #38bdf8; border-color: #0284c7; }
 
-    /* Turn-by-turn Junction Steps List */
-    .steps-header {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      margin-bottom: 6px;
-    }
-    .steps-list { display: flex; flex-direction: column; gap: 7px; }
+    .sec-title { font-size: 12px; font-weight: 800; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+    .steps-list { display: flex; flex-direction: column; gap: 6px; }
     .step-item {
       border: 1px solid var(--border); background: var(--bg);
-      border-radius: 11px; padding: 9px 10px;
-      display: flex; gap: 9px; align-items: flex-start;
-      transition: border-color 0.15s ease, background 0.15s ease;
+      border-radius: 10px; padding: 8px 9px;
+      display: flex; gap: 8px; align-items: flex-start;
     }
-    .step-item.active {
-      border: 2px solid var(--blue);
-      background: var(--blue-bg);
-    }
+    .step-item.active { border: 2px solid var(--blue); background: var(--blue-bg); }
     .step-badge {
-      width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
       background: var(--subtle); color: var(--fg); border: 1.5px solid var(--border);
       display: flex; align-items: center; justify-content: center;
-      font-size: 13px; font-weight: 900; margin-top: 1px;
+      font-size: 11.5px; font-weight: 900; margin-top: 1px;
     }
     .step-item.active .step-badge { background: var(--blue); color: #fff; border-color: var(--blue); }
     .step-item.done-step .step-badge { background: var(--green); color: #fff; border-color: var(--green); }
-    .step-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-    .step-top { font-size: 13px; font-weight: 800; line-height: 1.3; }
-    .step-meta { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+    .step-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .step-top { font-size: 12.5px; font-weight: 800; line-height: 1.25; }
+    .step-meta { font-size: 11px; color: var(--muted); }
     .step-actions { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 3px; }
     .step-chip-btn {
-      padding: 4px 8px; border-radius: 7px; font-size: 11px; font-weight: 700;
+      padding: 3px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
       border: 1px solid var(--border); background: var(--card); color: var(--fg);
-      display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+      white-space: nowrap;
     }
-    .step-chip-btn.sv { background: rgba(245,158,11,0.18); border-color: #f59e0b; color: #b45309; }
+    .step-chip-btn.sv { background: rgba(245,158,11,0.16); border-color: #f59e0b; color: #b45309; }
     .step-chip-btn.ar { background: rgba(2,132,199,0.14); border-color: var(--blue); color: var(--blue); }
-    @media (prefers-color-scheme: dark) {
-      .step-chip-btn.sv { color: #fcd34d; }
-    }
-
-    .honesty-box {
-      font-size: 11.5px; line-height: 1.45; color: var(--muted);
-      background: var(--subtle); border-radius: 10px; padding: 8px 10px;
-      border: 1px dashed var(--border);
-    }
+    @media (prefers-color-scheme: dark) { .step-chip-btn.sv { color: #fcd34d; } }
 
     .chip-strip { display: flex; flex-wrap: wrap; gap: 5px; }
     .chip {
-      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
-      border: 1px solid var(--border); background: var(--subtle); color: var(--fg);
-      white-space: nowrap;
+      padding: 5px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--subtle); color: var(--fg); white-space: nowrap;
     }
-    .chip:hover { border-color: var(--blue); }
+    .note-details {
+      font-size: 11px; color: var(--muted); background: var(--subtle);
+      border-radius: 9px; padding: 7px 9px; line-height: 1.4;
+    }
+    .note-details summary { font-weight: 700; cursor: pointer; }
 
     /* House / Door Number Labels (always stay upright!) */
     .house-pin {
@@ -347,16 +364,13 @@
       white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.16);
       font-variant-numeric: tabular-nums;
       transform: translate(-50%, -50%) rotate(var(--map-counter-rot, 0deg));
-      transition: transform 0.22s ease-out;
+      transition: transform 0.2s ease-out;
     }
-    .house-pin.named {
-      background: rgba(254, 243, 199, 0.96); border-color: rgba(180, 83, 9, 0.45); color: #78350f;
-    }
+    .house-pin.named { background: rgba(254, 243, 199, 0.96); border-color: rgba(180, 83, 9, 0.45); color: #78350f; }
     @media (prefers-color-scheme: dark) {
       .house-pin { background: rgba(15, 23, 42, 0.9); color: #f8fafc; border-color: rgba(248, 250, 252, 0.35); }
       .house-pin.named { background: rgba(120, 53, 15, 0.92); color: #fef3c7; border-color: rgba(251, 191, 36, 0.6); }
     }
-    .house-pin:hover { background: #0284c7; color: #fff; border-color: #fff; }
 
     /* Numbered Junction Badges on Map */
     .junc-pin {
@@ -366,20 +380,18 @@
       font-size: 11.5px; font-weight: 900; line-height: 1;
       box-shadow: 0 2px 6px rgba(0,0,0,0.35);
       transform: translate(-50%, -50%) rotate(var(--map-counter-rot, 0deg));
-      transition: transform 0.22s ease-out;
+      transition: transform 0.2s ease-out;
     }
     .junc-pin.active {
       width: 28px; height: 28px; background: #0284c7; color: #fff;
       font-size: 12.5px; box-shadow: 0 0 0 5px rgba(14,165,233,0.38), 0 2px 8px rgba(0,0,0,0.4);
     }
 
-    /* Bold Glowing Turn Arrow RIGHT ON the active junction vertex */
+    /* Bold Turn Arrow RIGHT ON active junction vertex */
     .turn-road-arrow {
-      width: 52px; height: 52px;
-      margin-left: -26px; margin-top: -26px;
+      width: 52px; height: 52px; margin-left: -26px; margin-top: -26px;
       display: flex; align-items: center; justify-content: center;
-      pointer-events: none;
-      filter: drop-shadow(0 2px 6px rgba(0,0,0,0.55));
+      pointer-events: none; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.55));
     }
     .turn-road-label {
       display: inline-block; width: max-content;
@@ -389,8 +401,7 @@
       box-shadow: 0 3px 10px rgba(0,0,0,0.45);
       white-space: nowrap; pointer-events: none;
       transform: translate(-50%, -185%) rotate(var(--map-counter-rot, 0deg));
-      transform-origin: center center;
-      transition: transform 0.22s ease-out;
+      transition: transform 0.2s ease-out;
     }
     .turn-road-label.left { color: #38bdf8; }
     .turn-road-label.straight { color: #4ade80; }
@@ -398,12 +409,9 @@
     /* Live GPS Pulsing Dot + Compass Cone */
     .user-dot-wrap { position: relative; width: 22px; height: 22px; }
     .user-cone {
-      position: absolute; left: 50%; top: 50%;
-      width: 84px; height: 84px;
-      margin-left: -42px; margin-top: -42px;
-      pointer-events: none;
-      transform-origin: 50% 50%;
-      transition: transform 0.18s linear;
+      position: absolute; left: 50%; top: 50%; width: 84px; height: 84px;
+      margin-left: -42px; margin-top: -42px; pointer-events: none;
+      transform-origin: 50% 50%; transition: transform 0.18s linear;
     }
     .user-pulse {
       position: absolute; inset: -6px; border-radius: 50%;
@@ -414,6 +422,16 @@
       background: #0ea5e9; border: 3.5px solid #ffffff;
       box-shadow: 0 2px 8px rgba(0,0,0,0.35);
     }
+    /* Preview Tap Pin */
+    .preview-pin {
+      display: inline-block; width: max-content;
+      padding: 3px 9px; border-radius: 999px; font-weight: 900; font-size: 11.5px;
+      background: #f59e0b; color: #0f172a; border: 2.5px solid #fff;
+      box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.35), 0 3px 10px rgba(0,0,0,0.38);
+      white-space: nowrap;
+      transform: translate(-50%, -115%) rotate(var(--map-counter-rot, 0deg));
+      transition: transform 0.2s ease-out;
+    }
     @keyframes pulse {
       0% { transform: scale(0.7); opacity: 0.9; }
       100% { transform: scale(1.9); opacity: 0; }
@@ -421,42 +439,58 @@
 
     .dest-pin {
       display: inline-block; width: max-content;
-      padding: 3px 9px; border-radius: 999px; font-weight: 800; font-size: 11.5px; line-height: 1.25;
+      padding: 3px 9px; border-radius: 999px; font-weight: 800; font-size: 11.5px;
       background: #e11d48; color: #fff; border: 2px solid #fff;
       box-shadow: 0 2px 8px rgba(0,0,0,0.35); white-space: nowrap;
       transform: translate(-50%, -50%) rotate(var(--map-counter-rot, 0deg));
-      transition: transform 0.22s ease-out;
+      transition: transform 0.2s ease-out;
     }
     .start-pin {
       display: inline-block; width: max-content;
-      padding: 3px 8px; border-radius: 999px; font-weight: 800; font-size: 11px; line-height: 1.25;
+      padding: 3px 8px; border-radius: 999px; font-weight: 800; font-size: 11px;
       background: #0284c7; color: #fff; border: 2px solid #fff;
       box-shadow: 0 2px 6px rgba(0,0,0,0.3); white-space: nowrap;
       transform: translate(-50%, -50%) rotate(var(--map-counter-rot, 0deg));
-      transition: transform 0.22s ease-out;
-    }
-    /* Keep Leaflet popups upright when map rotates */
-    .leaflet-popup {
-      transform-origin: center bottom;
-      transition: transform 0.22s ease-out;
+      transition: transform 0.2s ease-out;
     }
     .map-viewport.is-rotated .leaflet-popup-content-wrapper {
       transform: rotate(var(--map-counter-rot, 0deg));
       transform-origin: center bottom;
     }
 
+    /* Confirm-location modal (clean floating card so user sees the tapped spot!) */
+    .confirm-backdrop {
+      position: fixed; inset: 0; z-index: 1600;
+      background: rgba(2, 6, 23, 0.28);
+      display: none; align-items: flex-end; justify-content: center;
+      padding: 14px 12px max(16px, env(safe-area-inset-bottom));
+    }
+    .confirm-backdrop.open { display: flex; }
+    .confirm-card {
+      width: 100%; max-width: 420px;
+      background: var(--card); color: var(--fg);
+      border: 1.5px solid var(--border);
+      border-radius: 16px; padding: 14px 15px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.38);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .confirm-title { font-size: 16px; font-weight: 900; line-height: 1.25; }
+    .confirm-sub { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+    .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .confirm-btn {
+      padding: 11px 12px; border-radius: 11px; font-size: 14px; font-weight: 900;
+      border: 1.5px solid var(--border); background: var(--subtle); color: var(--fg);
+    }
+    .confirm-btn.ok { background: var(--blue); border-color: var(--blue); color: #fff; }
+
     /* Fullscreen Live AR Camera Overlay */
     .ar-modal {
       position: fixed; inset: 0; z-index: 2000;
       background: #020617; color: #f8fafc;
-      display: none; flex-direction: column; justify-content: space-between;
-      overflow: hidden;
+      display: none; flex-direction: column; justify-content: space-between; overflow: hidden;
     }
     .ar-modal.open { display: flex; }
-    #arVideo {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      object-fit: cover; opacity: 0.88; z-index: 0;
-    }
+    #arVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.88; z-index: 0; }
     .ar-scrim {
       position: absolute; inset: 0; z-index: 1; pointer-events: none;
       background: linear-gradient(180deg, rgba(2,6,23,0.72) 0%, rgba(2,6,23,0.12) 30%, rgba(2,6,23,0.18) 65%, rgba(2,6,23,0.88) 100%);
@@ -471,190 +505,170 @@
       border: 1px solid rgba(255,255,255,0.28); color: #fff; font-weight: 800; font-size: 13px;
     }
     .ar-center {
-      position: relative; z-index: 2;
-      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: relative; z-index: 2; flex: 1;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 10px; padding: 12px; text-align: center; pointer-events: none;
     }
     .ar-arrow-circle {
-      width: 150px; height: 150px; border-radius: 50%;
-      background: rgba(15, 23, 42, 0.52);
-      border: 3px solid rgba(56, 189, 248, 0.85);
+      width: 146px; height: 146px; border-radius: 50%;
+      background: rgba(15, 23, 42, 0.52); border: 3px solid rgba(56, 189, 248, 0.85);
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 0 36px rgba(14, 165, 233, 0.45);
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
-    .ar-arrow-circle.aligned {
-      border-color: #4ade80;
-      box-shadow: 0 0 42px rgba(74, 222, 128, 0.65);
-    }
-    #arArrowSvg { transition: transform 0.14s linear; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.6)); }
+    .ar-arrow-circle.aligned { border-color: #4ade80; box-shadow: 0 0 42px rgba(74, 222, 128, 0.65); }
+    #arArrowSvg { transition: transform 0.14s linear; }
     .ar-dir-text {
-      font-size: 20px; font-weight: 900; padding: 5px 14px; border-radius: 999px;
+      font-size: 19px; font-weight: 900; padding: 5px 14px; border-radius: 999px;
       background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.22);
-      text-shadow: 0 1px 4px rgba(0,0,0,0.5);
     }
     .ar-dir-text.aligned { background: rgba(22, 163, 74, 0.9); border-color: #86efac; }
     .ar-sub-status {
-      font-size: 12.5px; color: #e2e8f0; background: rgba(15,23,42,0.72);
+      font-size: 12px; color: #e2e8f0; background: rgba(15,23,42,0.72);
       padding: 4px 11px; border-radius: 999px; max-width: 92%;
     }
-    .ar-bottom {
-      position: relative; z-index: 2;
-      padding: 12px 14px max(16px, env(safe-area-inset-bottom));
-      display: flex; flex-direction: column; gap: 8px;
-    }
+    .ar-bottom { position: relative; z-index: 2; padding: 12px 14px max(16px, env(safe-area-inset-bottom)); }
     .ar-info-card {
       background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(255,255,255,0.18);
       border-radius: 14px; padding: 11px 12px; display: flex; flex-direction: column; gap: 6px;
     }
-    .ar-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 
     .toast {
-      position: fixed; left: 50%; bottom: max(18px, calc(12px + env(safe-area-inset-bottom)));
-      transform: translateX(-50%); z-index: 2100;
+      position: fixed; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 58px);
+      transform: translateX(-50%); z-index: 2200;
       background: #0f172a; color: #f8fafc; border: 1px solid #334155;
-      padding: 9px 15px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
       box-shadow: 0 8px 22px rgba(0,0,0,0.35); display: none; white-space: nowrap;
-      max-width: 94vw; overflow: hidden; text-overflow: ellipsis;
+      max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
     }
-    .footer-note { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.5; padding: 2px 6px; }
   </style>
 </head>
 <body>
-
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="head-row">
-        <div class="brand">
-          <div class="brand-icon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
-          </div>
-          <div style="min-width:0;">
-            <div class="brand-title">長洲門牌步行導航</div>
-            <div class="brand-sub">實時羅盤定位 · 逐個街口箭嘴同實景</div>
-          </div>
+  <div class="app-frame">
+    <!-- Slim single-row top bar -->
+    <header class="topbar">
+      <div class="topbar-row">
+        <div class="search-box" id="searchBox">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="color:var(--muted);flex-shrink:0;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="addrInput" type="search" class="search-input" autocomplete="off" placeholder="長洲門牌、街名或屋名" />
+          <button id="clearBtn" type="button" class="clear-btn" aria-label="清除">×</button>
+          <button id="goBtn" type="button" class="go-btn">去</button>
+          <div id="suggestList" class="suggest-list" role="listbox"></div>
         </div>
-        <div class="top-actions">
-          <button id="gpsToggleBtn" type="button" class="gps-pill" aria-label="開啟或跟隨我定位">
-            <span class="gps-dot-ind"></span>
-            <span id="gpsBtnText">我定位</span>
-          </button>
-        </div>
+        <button id="gpsToggleBtn" type="button" class="gps-pill" aria-label="開啟或跟隨我定位">
+          <span class="gps-dot-ind"></span>
+          <span id="gpsBtnText">我定位</span>
+        </button>
       </div>
+    </header>
 
-      <div class="search-box" id="searchBox">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="color:var(--muted);flex-shrink:0;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input id="addrInput" type="search" class="search-input" autocomplete="off" placeholder="輸入長洲地址、門牌或屋名（例：大新街 45 號）" />
-        <button id="clearBtn" type="button" class="clear-btn" aria-label="清除">×</button>
-        <button id="goBtn" type="button" class="go-btn">帶我行</button>
-        <div id="suggestList" class="suggest-list" role="listbox"></div>
-      </div>
-    </div>
-  </header>
+    <main class="workspace">
+      <!-- Huge Map Viewport -->
+      <div class="map-viewport" id="mapViewport">
+        <div id="map"></div>
 
-  <main class="shell">
-    <!-- Map Column -->
-    <div class="map-col">
-      <div class="card map-card">
-        <!-- Next-Turn Banner pinned right above the map -->
+        <!-- Compact Floating Next-Turn Pill -->
         <div id="navBanner" class="nav-banner" aria-live="polite">
-          <div id="navArrowBox" class="nav-arrow-box">↑</div>
+          <div id="navArrowBox" class="nav-arrow-box"></div>
           <div class="nav-banner-mid">
-            <div id="navBannerTitle" class="nav-banner-title">計算緊路口指引…</div>
+            <div id="navBannerTitle" class="nav-banner-title">計算緊路口…</div>
             <div id="navBannerSub" class="nav-banner-sub"></div>
           </div>
           <div class="nav-banner-btns">
-            <a id="navBannerSv" href="https://www.google.com/maps/" target="_blank" rel="noopener" class="nav-mini-btn sv">👁 實景圖</a>
-            <button id="navBannerAr" type="button" class="nav-mini-btn ar">📷 AR箭嘴</button>
+            <a id="navBannerSv" href="https://www.google.com/maps/" target="_blank" rel="noopener" class="nav-icon-btn sv" title="街口實景">👁<span>實景</span></a>
+            <button id="navBannerAr" type="button" class="nav-icon-btn ar" title="AR 鏡頭箭嘴">📷<span>AR</span></button>
           </div>
         </div>
 
-        <div class="map-viewport" id="mapViewport">
-          <div id="map"></div>
-          <!-- Upright top-left zoom + compass heading-up toggle -->
-          <div class="map-tl-controls">
-            <div class="zoom-stack">
-              <button id="zoomInBtn" type="button" class="zoom-btn" aria-label="放大地圖">+</button>
-              <button id="zoomOutBtn" type="button" class="zoom-btn" aria-label="縮小地圖">−</button>
+        <!-- Bottom-left compact toggles -->
+        <div class="map-bl-controls">
+          <button id="headingUpBtn" type="button" class="compass-pill active" aria-label="切換正面向上或北面向上">
+            <span class="north-needle" id="northNeedle">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <polygon points="12,2 16,12 12,10 8,12" fill="#ef4444"/>
+                <polygon points="12,22 16,12 12,14 8,12" fill="#94a3b8"/>
+              </svg>
+            </span>
+            <span id="headingUpText">正面向上</span>
+          </button>
+          <button id="toggleHousesBtn" type="button" class="house-pill on">門牌：開</button>
+        </div>
+
+        <!-- Bottom-right compact zoom & quick actions -->
+        <div class="map-br-controls">
+          <button id="fabArBtn" type="button" class="map-fab ar-fab" title="AR 箭嘴">AR</button>
+          <button id="fabLocateBtn" type="button" class="map-fab" title="回我位置">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="7"/></svg>
+          </button>
+          <div class="zoom-stack">
+            <button id="zoomInBtn" type="button" class="zoom-btn" aria-label="放大">+</button>
+            <button id="zoomOutBtn" type="button" class="zoom-btn" aria-label="縮小">−</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Bottom Summary Bar (mobile) / Sleek Side Panel (desktop) -->
+      <aside class="side-panel" id="sidePanel">
+        <div class="summary-strip">
+          <div class="summary-left">
+            <div id="routeDest" class="route-dest">長洲醫院</div>
+            <div class="route-meta-line">
+              <span id="routeTime" class="route-big">—</span>
+              <span id="routeDist"></span>
+              <span id="startBadge">· 起點：碼頭</span>
             </div>
-            <button id="headingUpBtn" type="button" class="compass-pill active" aria-label="切換正面向上或北面向上">
-              <span class="north-needle" id="northNeedle">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                  <polygon points="12,2 16,12 12,10 8,12" fill="#ef4444"/>
-                  <polygon points="12,22 16,12 12,14 8,12" fill="#94a3b8"/>
-                </svg>
-              </span>
-              <span id="headingUpText">正面向上</span>
-            </button>
           </div>
-          <!-- Floating quick buttons on map -->
-          <div class="map-fab-group">
-            <button id="fabArBtn" type="button" class="map-fab ar-fab" title="開啟實景鏡頭箭嘴" aria-label="開啟實景鏡頭箭嘴">AR<br/>箭嘴</button>
-            <button id="fabLocateBtn" type="button" class="map-fab" title="回返我目前位置並鎖定正面向上" aria-label="定位去我目前位置">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="7"/></svg>
-            </button>
-            <button id="fabZoomHouseBtn" type="button" class="map-fab" title="放大睇門牌號碼" aria-label="放大睇門牌號碼">門牌</button>
+          <div class="summary-btns">
+            <button id="toggleDrawerBtn" type="button" class="pill-btn">詳情 ▴</button>
+            <a id="gmapsBtn" href="https://www.google.com/maps/" target="_blank" rel="noopener" class="pill-btn green">Google</a>
           </div>
         </div>
-        <div class="map-footer">
-          <span id="houseStatus">放大地圖可顯示 1,975 個門牌號碼 · © OpenStreetMap</span>
-          <button id="toggleHousesBtn" type="button" class="pill active-amber">門牌號碼：開</button>
+
+        <div class="drawer-details" id="drawerDetails">
+          <div id="gpsBanner" class="status-banner"></div>
+          <div id="routeStreets" style="font-size:11.5px;color:var(--muted);"></div>
+
+          <div class="btn-row">
+            <button id="followBtn" type="button" class="btn btn-primary">跟隨定位＋羅盤</button>
+            <button id="openArBtn" type="button" class="btn btn-dark">📷 AR 鏡頭箭嘴</button>
+          </div>
+          <div class="btn-row">
+            <a id="topSvBtn" href="https://www.google.com/maps/" target="_blank" rel="noopener" class="btn btn-amber">👁 當前街口實景</a>
+            <button id="zoomHousesBtn" type="button" class="btn">放大睇門牌</button>
+          </div>
+
+          <div class="sec-title">
+            <span>逐個街口（<span id="stepsCount">0</span> 個路口）</span>
+            <span style="font-weight:500;">點「睇地圖」跳去</span>
+          </div>
+          <div id="stepsList" class="steps-list"></div>
+
+          <div class="sec-title">熱門地點</div>
+          <div class="chip-strip" id="quickChips"></div>
+
+          <details class="note-details">
+            <summary>關於門牌數據及街口實景</summary>
+            長洲門牌共 1,975 個官方紀錄（數字政策辦公室），可離線搜尋；路線網絡來自 OpenStreetMap。街口「👁 實景」會開啟對應方向嘅 Google 街景；「📷 AR」會開啟後鏡大箭嘴指路。點地圖會先彈出確定／取消先轉位置，唔怕誤觸。
+          </details>
         </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Confirm Location Popup Modal -->
+  <div id="confirmModal" class="confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="confirm-card">
+      <div>
+        <div id="confirmTitle" class="confirm-title">轉去呢個位置？</div>
+        <div id="confirmSub" class="confirm-sub">—</div>
+      </div>
+      <div class="confirm-actions">
+        <button id="confirmCancelBtn" type="button" class="confirm-btn">取消</button>
+        <button id="confirmOkBtn" type="button" class="confirm-btn ok">確定</button>
       </div>
     </div>
+  </div>
 
-    <!-- Side / Bottom Info Column -->
-    <div class="side-col">
-      <section class="card route-card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <span style="font-size:12px; color:var(--muted); font-weight:700;">步行路線指引</span>
-          <span id="startBadge" style="font-size:11.5px; color:var(--blue); font-weight:600;">起點：長洲碼頭</span>
-        </div>
-        <div id="routeDest" class="route-dest">請輸入地址，或點按地圖門牌</div>
-        <div class="route-big-row">
-          <span id="routeTime" class="route-big">—</span>
-          <span id="routeDist" class="route-dist"></span>
-        </div>
-        <div id="gpsBanner" class="status-banner"></div>
-        <div id="routeStreets" class="route-note"></div>
-        <div class="btn-row">
-          <button id="followBtn" type="button" class="btn btn-primary">跟隨定位＋羅盤</button>
-          <button id="openArBtn" type="button" class="btn btn-dark">📷 實景鏡頭箭嘴</button>
-        </div>
-        <div class="btn-row">
-          <a id="gmapsBtn" href="https://www.google.com/maps/" target="_blank" rel="noopener" class="btn btn-green">Google Maps 步行</a>
-          <a id="topSvBtn" href="https://www.google.com/maps/" target="_blank" rel="noopener" class="btn btn-amber">👁 當前街口實景</a>
-        </div>
-      </section>
-
-      <!-- Turn-by-turn junctions with directional Street View -->
-      <section class="card" style="display:flex; flex-direction:column; gap:8px;">
-        <div class="steps-header">
-          <div style="font-size:13px; font-weight:800;">逐個街口箭嘴同實景（<span id="stepsCount">0</span> 個路口）</div>
-          <span style="font-size:11px; color:var(--muted);">點步驟可跳去該路口</span>
-        </div>
-        <div id="stepsList" class="steps-list"></div>
-        <div class="honesty-box">
-          ℹ️ <strong>關於街口實景相：</strong>長洲唔少內街小巷冇免費公開街景庫，Google 街景相亦唔容許直接內嵌複製落 App。所以每一個街口都幫你設好：
-          ① <strong>「👁 睇街口實景」</strong>一鍵開 Google 街景並<strong>自動擰啱你要行嘅方向</strong>；
-          ② <strong>「📷 AR 箭嘴」</strong>直接用手機後鏡睇真實街道＋大箭嘴指路；
-          ③ 每個轉角都列出<strong>隔離門牌號碼</strong>方便認路。
-        </div>
-      </section>
-
-      <section class="card" style="display:flex; flex-direction:column; gap:8px;">
-        <div style="font-size:12px; font-weight:700; color:var(--muted);">長洲熱門地點（一點即行）</div>
-        <div class="chip-strip" id="quickChips"></div>
-      </section>
-
-      <div class="footer-note">
-        門牌數據：香港數字政策辦公室（1,975 個官方紀錄，可離線搜尋）<br/>
-        路線規劃：OpenStreetMap 長洲全島道路及行人徑網絡
-      </div>
-    </div>
-  </main>
-
-  <!-- Fullscreen AR Camera Direction Overlay -->
+  <!-- Fullscreen AR Camera Overlay -->
   <div id="arModal" class="ar-modal" role="dialog" aria-modal="true" aria-label="實景鏡頭箭嘴導航">
     <video id="arVideo" autoplay playsinline muted></video>
     <div class="ar-scrim"></div>
@@ -664,7 +678,7 @@
     </div>
     <div class="ar-center">
       <div id="arArrowCircle" class="ar-arrow-circle">
-        <svg id="arArrowSvg" width="94" height="94" viewBox="0 0 24 24" fill="none">
+        <svg id="arArrowSvg" width="90" height="90" viewBox="0 0 24 24" fill="none">
           <path d="M12 2L4.5 20.5L12 16.5L19.5 20.5L12 2Z" fill="#38bdf8" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
         </svg>
       </div>
@@ -673,10 +687,10 @@
     </div>
     <div class="ar-bottom">
       <div class="ar-info-card">
-        <div id="arInstruction" style="font-size:15px;font-weight:800;line-height:1.3;">—</div>
+        <div id="arInstruction" style="font-size:14.5px;font-weight:800;line-height:1.3;">—</div>
         <div id="arLandmark" style="font-size:12px;color:#cbd5e1;line-height:1.35;">—</div>
-        <div class="ar-btn-row" style="margin-top:4px;">
-          <a id="arSvLink" href="https://www.google.com/maps/" target="_blank" rel="noopener" class="btn btn-amber">👁 開街口 Google 街景</a>
+        <div class="btn-row" style="margin-top:4px;">
+          <a id="arSvLink" href="https://www.google.com/maps/" target="_blank" rel="noopener" class="btn btn-amber">👁 街口實景</a>
           <button id="arNextStepBtn" type="button" class="btn btn-primary">下一個路口 →</button>
         </div>
         <button id="arCompassBtn" type="button" class="btn btn-dark" style="display:none;width:100%;">🧭 啟用 iPhone 羅盤感應</button>
@@ -706,59 +720,42 @@
       { name: "張保仔洞", lat: 22.200609, lon: 114.018042 }
     ];
 
-    let network = null;
-    let adj = [];
-    let housesData = [];
-    let streetIndex = [];
-    let map = null;
-    let houseLayer = null;
-    let routeLayer = null;
-    let juncLayer = null;
-    let pinLayer = null;
-    let userLayer = null;
+    let network = null, adj = [], housesData = [], streetIndex = [];
+    let map = null, houseLayer = null, routeLayer = null, juncLayer = null, pinLayer = null, previewLayer = null, userLayer = null;
 
     let showHouses = true;
     let startPt = { ...PIER };
     let destPt = { name: "長洲醫院", lat: 22.208062, lon: 114.031515 };
+    let pendingTarget = null;
 
     // Live GPS + Compass Heading state
-    let watchId = null;
-    let gpsPos = null; // {lat, lon, acc, heading, inCC}
-    let userHeading = null; // degrees 0..360 (0=N, 90=E)
-    let compassListening = false;
-    let followGps = false;
-    let headingUp = true; // default: map rotates so user's front faces UP when walking
-    let smoothMapHeading = 0;
-    let hasSmoothHeading = false;
+    let watchId = null, gpsPos = null, userHeading = null, hasAbsoluteCompass = false;
+    let compassListening = false, followGps = false, headingUp = true;
+    let smoothMapHeading = 0, hasSmoothHeading = false, currentMapRotDeg = 0;
+    let isDraggingMap = false, userConeEl = null;
 
-    // Bold, unmistakable SVG turn arrows for banner and on-map junction indicator
+    // Turn-by-turn & AR state
+    let routeSteps = [], activeStepIdx = 0, manualStepLock = false;
+    let arStream = null, arOpen = false, arRaf = null;
+
+    // Expose hook for testing compass heading in dev/debug cleanly if needed
+    window.__setHeading = function (deg) {
+      if (deg === null || !isFinite(deg)) { userHeading = null; }
+      else { userHeading = ((deg % 360) + 360) % 360; }
+      updateUserConeRotation();
+    };
+
     function turnArrowSvg(verb, size) {
-      const s = size || 30;
-      const v = verb || "";
-      if (v.includes("到達")) {
-        return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2.5 4L16 12H5"/></svg>`;
-      }
-      if (v.includes("急轉左")) {
-        return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 20V8a4 4 0 0 0-8 0v8"/><polyline points="5 12 9 16 13 12"/></svg>`;
-      }
-      if (v.includes("急轉右")) {
-        return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V8a4 4 0 0 1 8 0v8"/><polyline points="11 12 15 16 19 12"/></svg>`;
-      }
-      if (v.includes("靠左")) {
-        return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-4l-9-9"/><polyline points="7 14 7 7 14 7"/></svg>`;
-      }
-      if (v.includes("靠右")) {
-        return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20v-4l9-9"/><polyline points="10 7 17 7 17 14"/></svg>`;
-      }
-      if (v.includes("左")) {
-        return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20V9a2 2 0 0 0-2-2H5"/><polyline points="10 2 5 7 10 12"/></svg>`;
-      }
-      if (v.includes("右")) {
-        return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20V9a2 2 0 0 1 2-2h9"/><polyline points="14 2 19 7 14 12"/></svg>`;
-      }
+      const s = size || 26, v = verb || "";
+      if (v.includes("到達")) return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2.5 4L16 12H5"/></svg>`;
+      if (v.includes("急轉左")) return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 20V8a4 4 0 0 0-8 0v8"/><polyline points="5 12 9 16 13 12"/></svg>`;
+      if (v.includes("急轉右")) return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V8a4 4 0 0 1 8 0v8"/><polyline points="11 12 15 16 19 12"/></svg>`;
+      if (v.includes("靠左")) return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-4l-9-9"/><polyline points="7 14 7 7 14 7"/></svg>`;
+      if (v.includes("靠右")) return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20v-4l9-9"/><polyline points="10 7 17 7 17 14"/></svg>`;
+      if (v.includes("左")) return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20V9a2 2 0 0 0-2-2H5"/><polyline points="10 2 5 7 10 12"/></svg>`;
+      if (v.includes("右")) return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20V9a2 2 0 0 1 2-2h9"/><polyline points="14 2 19 7 14 12"/></svg>`;
       return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4"/><polyline points="6 10 12 4 18 10"/></svg>`;
     }
-
     function turnSideClass(verb) {
       const v = verb || "";
       if (v.includes("到達")) return "arrive";
@@ -766,93 +763,52 @@
       if (v.includes("左")) return "left";
       return "straight";
     }
-
-    // Turn-by-turn state
-    let routeSteps = [];
-    let activeStepIdx = 0;
-    let manualStepLock = false;
-
-    // AR camera state
-    let arStream = null;
-    let arOpen = false;
-    let arRaf = null;
-
     function esc(s) {
-      return String(s == null ? "" : s)
-        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+      return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
-
-    function inCheungChau(lat, lon) {
-      return lat >= 22.195 && lat <= 22.226 && lon >= 114.015 && lon <= 114.045;
-    }
-
-    function distM(lat1, lon1, lat2, lon2) {
-      const R = 6371000;
-      const r = d => d * Math.PI / 180;
-      const p1 = r(lat1), p2 = r(lat2);
-      const dp = r(lat2 - lat1), dl = r(lon2 - lon1);
-      const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+    function inCheungChau(lat, lon) { return lat >= 22.195 && lat <= 22.226 && lon >= 114.015 && lon <= 114.045; }
+    function distM(a1, o1, a2, o2) {
+      const R = 6371000, r = d => d * Math.PI / 180;
+      const dp = r(a2 - a1), dl = r(o2 - o1);
+      const a = Math.sin(dp / 2) ** 2 + Math.cos(r(a1)) * Math.cos(r(a2)) * Math.sin(dl / 2) ** 2;
       return 2 * R * Math.asin(Math.sqrt(a));
     }
-
-    function bearingDeg(lat1, lon1, lat2, lon2) {
+    function bearingDeg(a1, o1, a2, o2) {
       const r = d => d * Math.PI / 180;
-      const y = Math.sin(r(lon2 - lon1)) * Math.cos(r(lat2));
-      const x = Math.cos(r(lat1)) * Math.sin(r(lat2)) -
-                Math.sin(r(lat1)) * Math.cos(r(lat2)) * Math.cos(r(lon2 - lon1));
+      const y = Math.sin(r(o2 - o1)) * Math.cos(r(a2));
+      const x = Math.cos(r(a1)) * Math.sin(r(a2)) - Math.sin(r(a1)) * Math.cos(r(a2)) * Math.cos(r(o2 - o1));
       return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
     }
-
-    function deltaAngle(fromDeg, toDeg) {
-      let d = ((toDeg - fromDeg + 540) % 360) - 180;
-      return d; // -180..+180 (positive = clockwise / right)
-    }
-
-    function cardinalZH(deg) {
-      const dirs = ["北", "東北", "東", "東南", "南", "西南", "西", "西北"];
-      return dirs[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
-    }
-
+    function deltaAngle(a, b) { return ((b - a + 540) % 360) - 180; }
+    function cardinalZH(deg) { return ["北", "東北", "東", "東南", "南", "西南", "西", "西北"][Math.round(((deg % 360) + 360) % 360 / 45) % 8]; }
     function streetViewUrl(lat, lon, heading) {
       const h = isFinite(heading) ? Math.round(((heading % 360) + 360) % 360) : 0;
       return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lon.toFixed(6)}&heading=${h}&pitch=0&fov=85`;
     }
-
-    function fmtDist(m) {
-      return m < 1000 ? `${Math.round(m)} 米` : `${(m / 1000).toFixed(2)} 公里`;
-    }
-
+    function fmtDist(m) { return m < 1000 ? `${Math.round(m)} 米` : `${(m / 1000).toFixed(2)} 公里`; }
     let toastT = null;
     function showToast(msg) {
       const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.style.display = "block";
+      el.textContent = msg; el.style.display = "block";
       if (toastT) clearTimeout(toastT);
-      toastT = setTimeout(() => { el.style.display = "none"; }, 2600);
+      toastT = setTimeout(() => { el.style.display = "none"; }, 2400);
     }
 
     function houseDisplayName(h) {
-      const no = h[2] ? `${h[2]}號` : "";
-      const st = h[3] || "";
-      const extra = h[4] || "";
+      const no = h[2] ? `${h[2]}號` : "", st = h[3] || "", extra = h[4] || "";
       if (extra && st) return `${extra}（${st}${no}）`;
       if (st && no) return `${st}${no}`;
       return extra || no || "長洲門牌";
     }
-
-    function findNearbyDoor(lat, lon, maxM = 40) {
+    function findNearbyDoor(lat, lon, maxM = 45) {
       let best = null, bestD = maxM;
       for (let i = 0; i < housesData.length; i++) {
         const h = housesData[i];
         const d = distM(lat, lon, h[0], h[1]);
         if (d < bestD) { bestD = d; best = h; }
       }
-      if (!best) return "";
-      const nm = houseDisplayName(best);
-      return `近 ${nm}`;
+      return best ? `近 ${houseDisplayName(best)}` : "";
     }
-
     function nearestNode(lat, lon) {
       let best = -1, bestD = Infinity;
       for (let i = 0; i < network.nodes.length; i++) {
@@ -863,151 +819,105 @@
       return best;
     }
 
-    // ============ BUILD JUNCTION TURN-BY-TURN STEPS ============
+    // ============ EXACT ROTATED COORDINATE TRANSFORMS ============
+    function screenToMapPoint(clientX, clientY) {
+      const vp = document.getElementById("mapViewport").getBoundingClientRect();
+      const el = document.getElementById("map");
+      const sx = clientX - (vp.left + vp.width / 2);
+      const sy = clientY - (vp.top + vp.height / 2);
+      const rad = (-currentMapRotDeg) * Math.PI / 180;
+      const c = Math.cos(rad), s = Math.sin(rad);
+      return L.point((sx * c - sy * s) + el.clientWidth / 2, (sx * s + sy * c) + el.clientHeight / 2);
+    }
+    function screenDeltaToMapDelta(dx, dy) {
+      const rad = (-currentMapRotDeg) * Math.PI / 180;
+      const c = Math.cos(rad), s = Math.sin(rad);
+      return { x: dx * c - dy * s, y: dx * s + dy * c };
+    }
+
+    // ============ CONFIRM LOCATION POPUP ============
+    function openConfirmLocation(pt, titleText) {
+      pendingTarget = pt;
+      previewLayer.clearLayers();
+      L.circle([pt.lat, pt.lon], { radius: 9, color: "#f59e0b", weight: 2.5, fillColor: "#fbbf24", fillOpacity: 0.35, interactive: false }).addTo(previewLayer);
+      L.marker([pt.lat, pt.lon], {
+        interactive: false, zIndexOffset: 920,
+        icon: L.divIcon({ className: "", html: `<div class="preview-pin">選中位置</div>`, iconSize: [0, 0], iconAnchor: [0, 0] })
+      }).addTo(previewLayer);
+
+      const nearby = pt.isHouse ? "" : findNearbyDoor(pt.lat, pt.lon, 50);
+      document.getElementById("confirmTitle").textContent = titleText || `轉去「${pt.name}」？`;
+      document.getElementById("confirmSub").textContent =
+        `${nearby ? nearby + " · " : ""}${pt.lat.toFixed(5)}, ${pt.lon.toFixed(5)}`;
+      document.getElementById("confirmModal").classList.add("open");
+    }
+
+    function closeConfirmLocation() {
+      pendingTarget = null;
+      previewLayer.clearLayers();
+      document.getElementById("confirmModal").classList.remove("open");
+    }
+
+    // ============ TURN-BY-TURN STEPS ============
     function classifyTurn(delta) {
       const a = Math.abs(delta);
       if (a < 28) return { arrow: "↑", verb: "直行", type: "straight" };
-      if (a < 58) return delta > 0
-        ? { arrow: "↗", verb: "靠右行", type: "slight-right" }
-        : { arrow: "↖", verb: "靠左行", type: "slight-left" };
-      if (a < 125) return delta > 0
-        ? { arrow: "↱", verb: "轉右", type: "right" }
-        : { arrow: "↰", verb: "轉左", type: "left" };
-      return delta > 0
-        ? { arrow: "↻", verb: "急轉右", type: "sharp-right" }
-        : { arrow: "↺", verb: "急轉左", type: "sharp-left" };
+      if (a < 58) return delta > 0 ? { arrow: "↗", verb: "靠右行", type: "slight-right" } : { arrow: "↖", verb: "靠左行", type: "slight-left" };
+      if (a < 125) return delta > 0 ? { arrow: "↱", verb: "轉右", type: "right" } : { arrow: "↰", verb: "轉左", type: "left" };
+      return delta > 0 ? { arrow: "↻", verb: "急轉右", type: "sharp-right" } : { arrow: "↺", verb: "急轉左", type: "sharp-left" };
     }
-
-    // Pick a point ~targetDist ahead (or behind when dir=-1) along polyline coords
     function pointAlong(coords, cumDist, idx, targetDist, dir) {
       const base = cumDist[idx];
       if (dir > 0) {
         let j = idx + 1;
         while (j < coords.length - 1 && cumDist[j] - base < targetDist) j++;
         return coords[Math.min(j, coords.length - 1)];
-      } else {
-        let j = idx - 1;
-        while (j > 0 && base - cumDist[j] < targetDist) j--;
-        return coords[Math.max(j, 0)];
       }
+      let j = idx - 1;
+      while (j > 0 && base - cumDist[j] < targetDist) j--;
+      return coords[Math.max(j, 0)];
     }
-
     function buildTurnSteps(coords, edgeMeta) {
       if (coords.length < 2) return [];
       const cumDist = [0];
-      for (let i = 1; i < coords.length; i++) {
-        cumDist.push(cumDist[i - 1] + distM(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]));
-      }
+      for (let i = 1; i < coords.length; i++) cumDist.push(cumDist[i - 1] + distM(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]));
       const totalD = cumDist[cumDist.length - 1];
       const steps = [];
-
-      // Start step
       const ahead0 = pointAlong(coords, cumDist, 0, 16, 1);
       const b0 = bearingDeg(coords[0][0], coords[0][1], ahead0[0], ahead0[1]);
       const st0 = edgeMeta[0] ? edgeMeta[0].name : "";
-      steps.push({
-        kind: "start",
-        arrow: "↑",
-        verb: "出發",
-        street: st0 || "前方行人路",
-        title: `往${cardinalZH(b0)}沿${st0 || "行人路"}出發`,
-        lat: coords[0][0],
-        lon: coords[0][1],
-        cumD: 0,
-        outBearing: b0,
-        nearby: findNearbyDoor(coords[0][0], coords[0][1], 45),
-        hasSteps: !!(edgeMeta[0] && edgeMeta[0].isSteps)
-      });
+      steps.push({ kind: "start", arrow: "↑", verb: "出發", street: st0 || "前方行人路", title: `往${cardinalZH(b0)}沿${st0 || "行人路"}出發`, lat: coords[0][0], lon: coords[0][1], cumD: 0, outBearing: b0, nearby: findNearbyDoor(coords[0][0], coords[0][1], 45), hasSteps: !!(edgeMeta[0] && edgeMeta[0].isSteps) });
 
-      let lastStepD = 0;
-      let lastStreet = st0;
-      let lastStepsFlag = !!(edgeMeta[0] && edgeMeta[0].isSteps);
-
+      let lastStepD = 0, lastStreet = st0, lastStepsFlag = !!(edgeMeta[0] && edgeMeta[0].isSteps);
       for (let i = 1; i < coords.length - 1; i++) {
         const dFromLast = cumDist[i] - lastStepD;
-        const dToEnd = totalD - cumDist[i];
-        if (dToEnd < 10) continue;
-
+        if (totalD - cumDist[i] < 10) continue;
         const pPrev = pointAlong(coords, cumDist, i, 12, -1);
         const pNext = pointAlong(coords, cumDist, i, 12, 1);
-        const inB = bearingDeg(pPrev[0], pPrev[1], coords[i][0], coords[i][1]);
-        const outB = bearingDeg(coords[i][0], coords[i][1], pNext[0], pNext[1]);
-        const delta = deltaAngle(inB, outB);
+        const delta = deltaAngle(bearingDeg(pPrev[0], pPrev[1], coords[i][0], coords[i][1]), bearingDeg(coords[i][0], coords[i][1], pNext[0], pNext[1]));
         const absD = Math.abs(delta);
-
         const metaNext = edgeMeta[i] || {};
-        const nextStreet = metaNext.name || "";
-        const nextIsSteps = !!metaNext.isSteps;
+        const nextStreet = metaNext.name || "", nextIsSteps = !!metaNext.isSteps;
         const streetChanged = nextStreet && nextStreet !== lastStreet;
         const stairsChange = nextIsSteps !== lastStepsFlag && nextIsSteps;
-
-        const isSignificantTurn =
-          (absD >= 55 && dFromLast >= 10) ||
-          (absD >= 34 && dFromLast >= 18) ||
-          (streetChanged && absD >= 22 && dFromLast >= 15) ||
-          (stairsChange && dFromLast >= 15);
-
-        if (!isSignificantTurn) continue;
+        if (!((absD >= 55 && dFromLast >= 10) || (absD >= 34 && dFromLast >= 18) || (streetChanged && absD >= 22 && dFromLast >= 15) || (stairsChange && dFromLast >= 15))) continue;
 
         const t = classifyTurn(delta);
         const aheadFar = pointAlong(coords, cumDist, i, 18, 1);
-        const lookBearing = bearingDeg(coords[i][0], coords[i][1], aheadFar[0], aheadFar[1]);
         const labelStreet = nextStreet ? (streetChanged ? `入「${nextStreet}」` : `沿「${nextStreet}」`) : "前方小巷";
         const verbText = (absD < 28 && stairsChange) ? "上落樓梯直行" : `${t.verb}${labelStreet}`;
-
-        steps.push({
-          kind: "turn",
-          arrow: t.arrow,
-          verb: t.verb,
-          street: nextStreet,
-          title: verbText + (nextIsSteps ? "（有樓梯）" : ""),
-          lat: coords[i][0],
-          lon: coords[i][1],
-          cumD: cumDist[i],
-          outBearing: lookBearing,
-          nearby: findNearbyDoor(coords[i][0], coords[i][1], 40),
-          hasSteps: nextIsSteps
-        });
-
-        lastStepD = cumDist[i];
-        if (nextStreet) lastStreet = nextStreet;
-        lastStepsFlag = nextIsSteps;
+        steps.push({ kind: "turn", arrow: t.arrow, verb: t.verb, street: nextStreet, title: verbText + (nextIsSteps ? "（有樓梯）" : ""), lat: coords[i][0], lon: coords[i][1], cumD: cumDist[i], outBearing: bearingDeg(coords[i][0], coords[i][1], aheadFar[0], aheadFar[1]), nearby: findNearbyDoor(coords[i][0], coords[i][1], 40), hasSteps: nextIsSteps });
+        lastStepD = cumDist[i]; if (nextStreet) lastStreet = nextStreet; lastStepsFlag = nextIsSteps;
       }
-
-      // Compute segment distance from each step to next step
-      for (let k = 0; k < steps.length; k++) {
-        const nextD = (k < steps.length - 1) ? steps[k + 1].cumD : totalD;
-        steps[k].segDist = Math.max(0, nextD - steps[k].cumD);
-      }
-
-      // Arrival step
-      const endPt = coords[coords.length - 1];
-      const prevEnd = pointAlong(coords, cumDist, coords.length - 1, 15, -1);
-      steps.push({
-        kind: "arrive",
-        arrow: "🏁",
-        verb: "到達",
-        street: destPt.name,
-        title: `到達目的地：${destPt.name}`,
-        lat: endPt[0],
-        lon: endPt[1],
-        cumD: totalD,
-        segDist: 0,
-        outBearing: bearingDeg(prevEnd[0], prevEnd[1], endPt[0], endPt[1]),
-        nearby: findNearbyDoor(endPt[0], endPt[1], 35),
-        hasSteps: false
-      });
-
+      for (let k = 0; k < steps.length; k++) steps[k].segDist = Math.max(0, (k < steps.length - 1 ? steps[k + 1].cumD : totalD) - steps[k].cumD);
+      const endPt = coords[coords.length - 1], prevEnd = pointAlong(coords, cumDist, coords.length - 1, 15, -1);
+      steps.push({ kind: "arrive", arrow: "🏁", verb: "到達", street: destPt.name, title: `到達：${destPt.name}`, lat: endPt[0], lon: endPt[1], cumD: totalD, segDist: 0, outBearing: bearingDeg(prevEnd[0], prevEnd[1], endPt[0], endPt[1]), nearby: findNearbyDoor(endPt[0], endPt[1], 35), hasSteps: false });
       return steps;
     }
 
-    // ============ RENDER STEPS, JUNCTION PINS & TOP BANNER ============
     function getActiveStepDistText(step) {
-      if (gpsPos && gpsPos.inCC) {
-        const d = distM(gpsPos.lat, gpsPos.lon, step.lat, step.lon);
-        return `距你 ${fmtDist(d)}`;
-      }
-      return step.segDist > 0 ? `呢段約行 ${fmtDist(step.segDist)}` : "終點";
+      if (gpsPos && gpsPos.inCC) return `距你 ${fmtDist(distM(gpsPos.lat, gpsPos.lon, step.lat, step.lon))}`;
+      return step.segDist > 0 ? `呢段約 ${fmtDist(step.segDist)}` : "終點";
     }
 
     function updateNavBanner() {
@@ -1017,13 +927,10 @@
       const step = routeSteps[Math.min(activeStepIdx, routeSteps.length - 1)];
       const side = turnSideClass(step.verb);
       const arrowBox = document.getElementById("navArrowBox");
-      arrowBox.innerHTML = turnArrowSvg(step.verb, 30);
+      arrowBox.innerHTML = turnArrowSvg(step.verb, 26);
       arrowBox.className = `nav-arrow-box ${side}`;
-
-      const distLabel = getActiveStepDistText(step);
       const turnTotal = Math.max(1, routeSteps.filter(s => s.kind === "turn").length);
-      const stepNumText = step.kind === "start" ? "起點出發" : (step.kind === "arrive" ? "終點" : `路口 ${activeStepIdx}/${turnTotal}`);
-
+      const stepNumText = step.kind === "start" ? "出發" : (step.kind === "arrive" ? "終點" : `路口 ${activeStepIdx}/${turnTotal}`);
       const titleEl = document.getElementById("navBannerTitle");
       if (step.kind === "turn") {
         const rest = step.title.replace(step.verb, "").trim() || (step.street ? `入「${step.street}」` : "");
@@ -1031,10 +938,7 @@
       } else {
         titleEl.innerHTML = `<span class="turn-word ${side}">${esc(step.verb)}</span><span>${esc(step.title)}</span>`;
       }
-
-      document.getElementById("navBannerSub").textContent =
-        `${stepNumText} · ${distLabel}${step.nearby ? ` · ${step.nearby}` : ""}`;
-
+      document.getElementById("navBannerSub").textContent = `${stepNumText} · ${getActiveStepDistText(step)}${step.nearby ? ` · ${step.nearby}` : ""}`;
       const sv = streetViewUrl(step.lat, step.lon, step.outBearing);
       document.getElementById("navBannerSv").href = sv;
       document.getElementById("topSvBtn").href = sv;
@@ -1046,266 +950,186 @@
         if (st.kind === "arrive" || st.kind === "start") return;
         const isAct = idx === activeStepIdx;
         const sv = streetViewUrl(st.lat, st.lon, st.outBearing);
-
         if (isAct) {
-          // BIG glowing road arrow pointing straight down the outgoing street at the next junction!
           const side = turnSideClass(st.verb);
           const arrowColor = side === "right" ? "#fbbf24" : (side === "left" ? "#38bdf8" : "#4ade80");
-          const rotDeg = Math.round(st.outBearing || 0);
-          const roadArrowIcon = L.divIcon({
-            className: "",
-            html: `<div class="turn-road-arrow" style="transform: rotate(${rotDeg}deg);">
-              <svg width="50" height="50" viewBox="0 0 48 48" fill="none">
-                <path d="M24 4L9 27H19V43H29V27H39L24 4Z" fill="${arrowColor}" stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"/>
-                <path d="M24 8L13 25H21V40H27V25H35L24 8Z" fill="${arrowColor}" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
-              </svg>
-            </div>`,
-            iconSize: [0, 0], iconAnchor: [0, 0]
-          });
-          L.marker([st.lat, st.lon], { icon: roadArrowIcon, interactive: false, zIndexOffset: 760 }).addTo(juncLayer);
-
-          // Upright Cantonese Left / Right pill above the active junction
+          L.marker([st.lat, st.lon], {
+            interactive: false, zIndexOffset: 760,
+            icon: L.divIcon({
+              className: "",
+              html: `<div class="turn-road-arrow" style="transform: rotate(${Math.round(st.outBearing || 0)}deg);">
+                <svg width="50" height="50" viewBox="0 0 48 48" fill="none">
+                  <path d="M24 4L9 27H19V43H29V27H39L24 4Z" fill="${arrowColor}" stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"/>
+                  <path d="M24 8L13 25H21V40H27V25H35L24 8Z" fill="${arrowColor}" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+                </svg>
+              </div>`,
+              iconSize: [0, 0], iconAnchor: [0, 0]
+            })
+          }).addTo(juncLayer);
           const pillText = st.verb.includes("左") ? `← ${st.verb}` : (st.verb.includes("右") ? `${st.verb} →` : `↑ ${st.verb}`);
-          const lblIcon = L.divIcon({
-            className: "",
-            html: `<div class="turn-road-label ${side}">${esc(pillText)}</div>`,
-            iconSize: [0, 0], iconAnchor: [0, 0]
-          });
-          L.marker([st.lat, st.lon], { icon: lblIcon, interactive: false, zIndexOffset: 790 }).addTo(juncLayer);
+          L.marker([st.lat, st.lon], {
+            interactive: false, zIndexOffset: 790,
+            icon: L.divIcon({ className: "", html: `<div class="turn-road-label ${side}">${esc(pillText)}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] })
+          }).addTo(juncLayer);
         }
-
-        const ic = L.divIcon({
-          className: "",
-          html: `<div class="junc-pin ${isAct ? "active" : ""}">${idx}</div>`,
-          iconSize: [0, 0], iconAnchor: [0, 0]
-        });
-        L.marker([st.lat, st.lon], { icon: ic, zIndexOffset: isAct ? 780 : 650 })
-          .bindPopup(`
-            <div style="min-width:195px;line-height:1.45;font-size:12.5px;">
-              <div style="font-weight:900;font-size:14px;">${st.arrow} 路口 ${idx}：${esc(st.title)}</div>
-              <div style="color:#64748b;font-size:11.5px;margin-top:2px;">面向${cardinalZH(st.outBearing)}方${st.nearby ? ` · ${esc(st.nearby)}` : ""}</div>
-              <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
-                <a href="${sv}" target="_blank" rel="noopener" style="padding:6px 10px;background:#f59e0b;color:#0f172a;border-radius:7px;font-weight:800;font-size:12px;">👁 睇實景圖</a>
-                <button type="button" onclick="window.__openArAt(${idx})" style="padding:6px 10px;background:#0284c7;color:#fff;border:0;border-radius:7px;font-weight:800;font-size:12px;cursor:pointer;">📷 AR箭嘴</button>
-              </div>
+        L.marker([st.lat, st.lon], {
+          zIndexOffset: isAct ? 780 : 650,
+          icon: L.divIcon({ className: "", html: `<div class="junc-pin ${isAct ? "active" : ""}">${idx}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] })
+        }).bindPopup(`
+          <div style="min-width:185px;line-height:1.45;font-size:12.5px;">
+            <div style="font-weight:900;">${st.arrow} 路口 ${idx}：${esc(st.title)}</div>
+            <div style="color:#64748b;font-size:11px;margin-top:2px;">面向${cardinalZH(st.outBearing)}方${st.nearby ? ` · ${esc(st.nearby)}` : ""}</div>
+            <div style="display:flex;gap:6px;margin-top:7px;">
+              <a href="${sv}" target="_blank" rel="noopener" style="padding:5px 9px;background:#f59e0b;color:#0f172a;border-radius:7px;font-weight:800;font-size:11.5px;">👁 實景</a>
+              <button type="button" onclick="window.__openArAt(${idx})" style="padding:5px 9px;background:#0284c7;color:#fff;border:0;border-radius:7px;font-weight:800;font-size:11.5px;cursor:pointer;">📷 AR</button>
             </div>
-          `)
-          .addTo(juncLayer);
+          </div>
+        `).addTo(juncLayer);
       });
     }
 
     function renderStepsList() {
       const box = document.getElementById("stepsList");
-      const juncCount = routeSteps.filter(s => s.kind === "turn").length;
-      document.getElementById("stepsCount").textContent = String(juncCount);
-      if (!routeSteps.length) {
-        box.innerHTML = `<div class="route-note">輸入地址後會列出每個轉彎街口。</div>`;
-        return;
-      }
-
+      document.getElementById("stepsCount").textContent = String(routeSteps.filter(s => s.kind === "turn").length);
+      if (!routeSteps.length) { box.innerHTML = ""; return; }
       box.innerHTML = routeSteps.map((st, idx) => {
-        const isAct = idx === activeStepIdx;
-        const isDone = idx < activeStepIdx;
+        const isAct = idx === activeStepIdx, isDone = idx < activeStepIdx;
         const sv = streetViewUrl(st.lat, st.lon, st.outBearing);
         const badgeText = st.kind === "start" ? "起" : (st.kind === "arrive" ? "終" : String(idx));
-        const subParts = [];
-        subParts.push(`面向${cardinalZH(st.outBearing)}（${Math.round(st.outBearing)}°）`);
+        const subParts = [`面向${cardinalZH(st.outBearing)}`];
         if (st.nearby) subParts.push(st.nearby);
-        if (st.segDist > 0) subParts.push(`行約 ${fmtDist(st.segDist)}`);
-
+        if (st.segDist > 0) subParts.push(fmtDist(st.segDist));
         return `
-          <div class="step-item ${isAct ? "active" : ""} ${isDone ? "done-step" : ""}" data-sidx="${idx}">
+          <div class="step-item ${isAct ? "active" : ""} ${isDone ? "done-step" : ""}">
             <div class="step-badge">${isDone ? "✓" : badgeText}</div>
             <div class="step-body">
               <div class="step-top">${st.arrow} ${esc(st.title)}</div>
               <div class="step-meta">${esc(subParts.join(" · "))}</div>
               <div class="step-actions">
-                <a class="step-chip-btn sv" href="${sv}" target="_blank" rel="noopener">👁 睇街口實景</a>
-                <button type="button" class="step-chip-btn ar" data-ar-idx="${idx}">📷 AR箭嘴</button>
-                <button type="button" class="step-chip-btn" data-pan-idx="${idx}">📍 睇地圖</button>
+                <a class="step-chip-btn sv" href="${sv}" target="_blank" rel="noopener">👁 實景</a>
+                <button type="button" class="step-chip-btn ar" data-ar-idx="${idx}">📷 AR</button>
+                <button type="button" class="step-chip-btn" data-pan-idx="${idx}">睇地圖</button>
               </div>
             </div>
-          </div>
-        `;
+          </div>`;
       }).join("");
-
-      box.querySelectorAll("[data-pan-idx]").forEach(btn => {
-        btn.addEventListener("click", () => focusStep(Number(btn.dataset.panIdx), true));
-      });
-      box.querySelectorAll("[data-ar-idx]").forEach(btn => {
-        btn.addEventListener("click", () => openAr(Number(btn.dataset.arIdx)));
-      });
+      box.querySelectorAll("[data-pan-idx]").forEach(b => b.addEventListener("click", () => focusStep(Number(b.dataset.panIdx), true)));
+      box.querySelectorAll("[data-ar-idx]").forEach(b => b.addEventListener("click", () => openAr(Number(b.dataset.arIdx))));
     }
 
     function focusStep(idx, panMap) {
       if (!routeSteps[idx]) return;
-      activeStepIdx = idx;
-      manualStepLock = true;
-      updateNavBanner();
-      drawJunctionPins();
-      renderStepsList();
+      activeStepIdx = idx; manualStepLock = true;
+      updateNavBanner(); drawJunctionPins(); renderStepsList();
       if (panMap) {
-        followGps = false;
-        syncGpsUI();
+        followGps = false; syncGpsUI();
         const st = routeSteps[idx];
+        document.getElementById("sidePanel").classList.remove("expanded");
+        syncDrawerBtn();
         map.setView([st.lat, st.lon], Math.max(map.getZoom(), 18), { animate: true });
       }
     }
+    window.__openArAt = function (idx) { map.closePopup(); openAr(idx); };
 
-    window.__openArAt = function (idx) {
-      map.closePopup();
-      openAr(idx);
-    };
-
-    // ============ WALKING ROUTE (ALL PATHS, ALLEYS & STAIRS) ============
+    // ============ WALKING ROUTE ============
     function computeWalkRoute(fitView) {
       if (!network || !startPt || !destPt) return;
       const N = network.nodes.length;
       const sNode = nearestNode(startPt.lat, startPt.lon);
       const dNode = nearestNode(destPt.lat, destPt.lon);
-
-      const dist = new Float64Array(N).fill(Infinity);
-      const prevN = new Int32Array(N).fill(-1);
-      const prevE = new Int32Array(N).fill(-1);
-      const vis = new Uint8Array(N);
+      const dist = new Float64Array(N).fill(Infinity), prevN = new Int32Array(N).fill(-1), prevE = new Int32Array(N).fill(-1), vis = new Uint8Array(N);
       dist[sNode] = 0;
-
       for (let iter = 0; iter < N; iter++) {
         let u = -1, best = Infinity;
-        for (let i = 0; i < N; i++) {
-          if (!vis[i] && dist[i] < best) { best = dist[i]; u = i; }
-        }
+        for (let i = 0; i < N; i++) if (!vis[i] && dist[i] < best) { best = dist[i]; u = i; }
         if (u === -1 || u === dNode) break;
         vis[u] = 1;
         for (const { to, edgeIdx } of adj[u]) {
           if (vis[to]) continue;
           const len = network.edges[edgeIdx][2];
-          if (dist[u] + len < dist[to]) {
-            dist[to] = dist[u] + len;
-            prevN[to] = u;
-            prevE[to] = edgeIdx;
-          }
+          if (dist[u] + len < dist[to]) { dist[to] = dist[u] + len; prevN[to] = u; prevE[to] = edgeIdx; }
         }
       }
-
       let endNode = dNode;
       if (dist[dNode] === Infinity) {
         let minD = Infinity;
-        for (let i = 0; i < N; i++) {
-          if (dist[i] < Infinity) {
-            const [la, lo] = network.nodes[i];
-            const dd = distM(destPt.lat, destPt.lon, la, lo);
-            if (dd < minD) { minD = dd; endNode = i; }
-          }
+        for (let i = 0; i < N; i++) if (dist[i] < Infinity) {
+          const dd = distM(destPt.lat, destPt.lon, network.nodes[i][0], network.nodes[i][1]);
+          if (dd < minD) { minD = dd; endNode = i; }
         }
       }
-
-      const pathNodes = [];
-      const pathEdges = [];
+      const pathNodes = [], pathEdges = [];
       let cur = endNode;
-      while (cur !== -1 && cur !== sNode) {
-        pathNodes.push(cur);
-        pathEdges.push(prevE[cur]);
-        cur = prevN[cur];
-      }
-      pathNodes.push(sNode);
-      pathNodes.reverse();
-      pathEdges.reverse();
+      while (cur !== -1 && cur !== sNode) { pathNodes.push(cur); pathEdges.push(prevE[cur]); cur = prevN[cur]; }
+      pathNodes.push(sNode); pathNodes.reverse(); pathEdges.reverse();
 
-      routeLayer.clearLayers();
-      pinLayer.clearLayers();
-
-      let totalLen = 0;
-      const streets = [];
-      let hasSteps = false;
-      const edgeMeta = [{ name: "", isSteps: false }]; // snap start connector
+      routeLayer.clearLayers(); pinLayer.clearLayers();
+      let totalLen = 0, hasSteps = false;
+      const streets = [], edgeMeta = [{ name: "", isSteps: false }];
       for (const ei of pathEdges) {
-        const e = network.edges[ei];
-        totalLen += e[2];
-        const isSteps = e[3] === "steps";
-        if (isSteps) hasSteps = true;
+        const e = network.edges[ei]; totalLen += e[2];
+        const isSteps = e[3] === "steps"; if (isSteps) hasSteps = true;
         if (e[6] && streets[streets.length - 1] !== e[6]) streets.push(e[6]);
         edgeMeta.push({ name: e[6] || "", isSteps });
       }
-      edgeMeta.push({ name: "", isSteps: false }); // snap end connector
-
+      edgeMeta.push({ name: "", isSteps: false });
       const snapStart = distM(startPt.lat, startPt.lon, network.nodes[sNode][0], network.nodes[sNode][1]);
       const snapEnd = distM(network.nodes[endNode][0], network.nodes[endNode][1], destPt.lat, destPt.lon);
       const totalWalk = totalLen + (snapStart < 300 ? snapStart : 0) + (snapEnd < 300 ? snapEnd : 0);
 
       const coords = [[startPt.lat, startPt.lon], ...pathNodes.map(i => network.nodes[i]), [destPt.lat, destPt.lon]];
-      L.polyline(coords, { color: "#ffffff", weight: 9, opacity: 0.92, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
-      L.polyline(coords, { color: "#0284c7", weight: 5.5, opacity: 0.98, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
+      L.polyline(coords, { color: "#ffffff", weight: 9, opacity: 0.92, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+      L.polyline(coords, { color: "#0284c7", weight: 5.5, opacity: 0.98, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
 
-      // Start marker (only when not standing at live pulsing GPS dot)
       if (!gpsPos || !gpsPos.inCC || startPt.name !== "我目前位置") {
-        const sIcon = L.divIcon({ className: "", html: `<div class="start-pin">起點</div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
-        L.marker([startPt.lat, startPt.lon], { icon: sIcon, zIndexOffset: 700 }).addTo(pinLayer);
+        L.marker([startPt.lat, startPt.lon], { icon: L.divIcon({ className: "", html: `<div class="start-pin">起點</div>`, iconSize: [0, 0], iconAnchor: [0, 0] }), zIndexOffset: 700 }).addTo(pinLayer);
       }
+      L.marker([destPt.lat, destPt.lon], { icon: L.divIcon({ className: "", html: `<div class="dest-pin">終點</div>`, iconSize: [0, 0], iconAnchor: [0, 0] }), zIndexOffset: 800 }).bindPopup(`<strong>${esc(destPt.name)}</strong>`).addTo(pinLayer);
 
-      // Dest marker
-      const dIcon = L.divIcon({ className: "", html: `<div class="dest-pin">終點</div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
-      L.marker([destPt.lat, destPt.lon], { icon: dIcon, zIndexOffset: 800 })
-        .bindPopup(`<strong>${esc(destPt.name)}</strong>`).addTo(pinLayer);
-
-      // Compute turn-by-turn junctions
       const prevIdx = activeStepIdx;
       routeSteps = buildTurnSteps(coords, edgeMeta);
       if (gpsPos && gpsPos.inCC && !manualStepLock) {
-        // Point to the first upcoming turn (> 10 m away) so banner immediately tells you where to go next!
         activeStepIdx = routeSteps.length > 1 ? 1 : 0;
         for (let k = 1; k < routeSteps.length; k++) {
-          if (distM(gpsPos.lat, gpsPos.lon, routeSteps[k].lat, routeSteps[k].lon) > 12) {
-            activeStepIdx = k;
-            break;
-          }
+          if (distM(gpsPos.lat, gpsPos.lon, routeSteps[k].lat, routeSteps[k].lon) > 12) { activeStepIdx = k; break; }
         }
       } else {
         activeStepIdx = Math.min(routeSteps.length > 1 && fitView ? 1 : prevIdx, Math.max(0, routeSteps.length - 1));
       }
 
-      updateNavBanner();
-      drawJunctionPins();
-      renderStepsList();
+      updateNavBanner(); drawJunctionPins(); renderStepsList();
 
       if (fitView) {
-        const bounds = L.latLngBounds(coords);
-        const vp = document.getElementById("mapViewport");
-        const mp = document.getElementById("map");
-        const padX = Math.max(46, Math.round(((mp.clientWidth - vp.clientWidth) / 2) + 38));
-        const padY = Math.max(46, Math.round(((mp.clientHeight - vp.clientHeight) / 2) + 38));
-        map.fitBounds(bounds, { padding: [padX, padY], maxZoom: 18 });
+        const vp = document.getElementById("mapViewport"), mp = document.getElementById("map");
+        const padX = Math.max(46, Math.round(((mp.clientWidth - vp.clientWidth) / 2) + 40));
+        const padTop = Math.max(76, Math.round(((mp.clientHeight - vp.clientHeight) / 2) + 84));
+        const padBot = Math.max(54, Math.round(((mp.clientHeight - vp.clientHeight) / 2) + 54));
+        map.fitBounds(L.latLngBounds(coords), { paddingTopLeft: [padX, padTop], paddingBottomRight: [padX, padBot], maxZoom: 18 });
       }
 
-      // Update summary card
       const mins = Math.max(1, Math.round(totalWalk / 72));
-      document.getElementById("startBadge").textContent = `起點：${startPt.name}`;
+      document.getElementById("startBadge").textContent = `· ${startPt.name === "長洲渡輪碼頭" ? "碼頭出發" : startPt.name}`;
       document.getElementById("routeDest").textContent = destPt.name;
-      document.getElementById("routeTime").textContent = `約 ${mins} 分鐘`;
-      document.getElementById("routeDist").textContent = `距離 ${fmtDist(totalWalk)}${hasSteps ? "（含樓梯）" : ""}`;
-      document.getElementById("routeStreets").textContent = streets.length > 0
-        ? `途經：${streets.slice(0, 10).join(" → ")}${streets.length > 10 ? " …" : ""}`
-        : "目的地就喺你附近，跟住箭嘴行就到。";
-
+      document.getElementById("routeTime").textContent = `${mins} 分鐘`;
+      document.getElementById("routeDist").textContent = `${fmtDist(totalWalk)}${hasSteps ? "（含樓梯）" : ""}`;
+      document.getElementById("routeStreets").textContent = streets.length ? `途經：${streets.slice(0, 8).join(" → ")}${streets.length > 8 ? " …" : ""}` : "目的地就喺附近。";
       const originParam = (gpsPos && gpsPos.inCC) ? `&origin=${gpsPos.lat},${gpsPos.lon}` : `&origin=${startPt.lat},${startPt.lon}`;
       document.getElementById("gmapsBtn").href = `https://www.google.com/maps/dir/?api=1${originParam}&destination=${destPt.lat},${destPt.lon}&travelmode=walking`;
     }
 
-    // ============ HOUSE NUMBERS LAYER ============
+    // ============ HOUSE NUMBERS ============
     function drawHouses() {
       if (!map || !houseLayer) return;
       houseLayer.clearLayers();
-      const status = document.getElementById("houseStatus");
-      if (!showHouses || !housesData.length) {
-        status.textContent = "門牌號碼已隱藏";
-        return;
-      }
+      const btn = document.getElementById("toggleHousesBtn");
+      btn.classList.toggle("on", showHouses);
+      btn.textContent = showHouses ? "門牌：開" : "門牌：關";
+      if (!showHouses || !housesData.length) return;
+
       const zoom = map.getZoom();
       const minZ = window.innerWidth < 640 ? 18 : 17;
-      if (zoom < minZ) {
-        status.innerHTML = `<button type="button" onclick="window.__zoomHouses()" style="color:var(--blue);text-decoration:underline;font-weight:700;">放大顯示 1,975 個門牌</button>`;
-        return;
-      }
+      if (zoom < minZ) return;
+
       const b = map.getBounds();
       let shown = 0;
       const cap = zoom >= 19 ? 450 : zoom >= 18 ? 280 : 220;
@@ -1314,8 +1138,7 @@
       for (let i = 0; i < housesData.length; i++) {
         const h = housesData[i];
         if (!b.contains([h[0], h[1]])) continue;
-        const doorNo = h[2];
-        const extra = h[4] || "";
+        const doorNo = h[2], extra = h[4] || "";
         const label = doorNo || (zoom >= 18 && extra ? extra.slice(0, 4) : "");
         if (!label) continue;
         if (minPxGap > 0) {
@@ -1323,9 +1146,7 @@
           let collide = false;
           for (let j = 0; j < usedPts.length; j++) {
             const q = usedPts[j];
-            if (Math.abs(px.x - q.x) < minPxGap * 1.45 && Math.abs(px.y - q.y) < minPxGap * 0.9) {
-              collide = true; break;
-            }
+            if (Math.abs(px.x - q.x) < minPxGap * 1.45 && Math.abs(px.y - q.y) < minPxGap * 0.9) { collide = true; break; }
           }
           if (collide) continue;
           usedPts.push(px);
@@ -1333,174 +1154,244 @@
         if (shown >= cap) break;
         shown++;
         const isNamed = !doorNo && !!extra;
-        const ic = L.divIcon({
-          className: "",
-          html: `<div class="house-pin ${isNamed ? "named" : ""}">${esc(label)}</div>`,
-          iconSize: [0, 0], iconAnchor: [0, 0]
+        const m = L.marker([h[0], h[1]], {
+          zIndexOffset: 300,
+          icon: L.divIcon({ className: "", html: `<div class="house-pin ${isNamed ? "named" : ""}">${esc(label)}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] })
         });
-        const title = houseDisplayName(h);
-        L.marker([h[0], h[1]], { icon: ic, zIndexOffset: 300 })
-          .bindPopup(`
-            <div style="min-width:165px;line-height:1.45;font-size:12.5px;">
-              <strong>${esc(title)}</strong><br/>
-              <span style="color:#64748b;font-size:11px;">官方門牌 (${h[0].toFixed(5)}, ${h[1].toFixed(5)})</span><br/>
-              <button type="button" onclick="window.__walkToHouse(${i})" style="margin-top:6px;padding:6px 11px;background:#0284c7;color:#fff;border:0;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;">帶我行去呢度 →</button>
-            </div>
-          `)
-          .addTo(houseLayer);
+        m.on("click", (e) => {
+          L.DomEvent.stopPropagation(e);
+          openConfirmLocation({ name: houseDisplayName(h), lat: h[0], lon: h[1], isHouse: true }, `轉去「${houseDisplayName(h)}」？`);
+        });
+        m.addTo(houseLayer);
       }
-      status.textContent = `畫面顯示 ${shown} 個門牌（點門牌即可帶路）`;
     }
 
-    window.__zoomHouses = function () {
-      const target = (gpsPos && gpsPos.inCC ? [gpsPos.lat, gpsPos.lon] : null) || (destPt && [destPt.lat, destPt.lon]) || [22.2068, 114.0289];
-      map.setView(target, 18, { animate: true });
-    };
-
-    window.__walkToHouse = function (idx) {
-      const h = housesData[idx];
-      if (!h) return;
-      map.closePopup();
-      manualStepLock = false;
-      setDestination({ name: houseDisplayName(h), lat: h[0], lon: h[1] }, true);
-    };
-
-    // ============ LIVE GPS + COMPASS CONE ============
-    let userConeEl = null;
-
+    // ============ ROTATION ENGINE ============
     function sizeMapToDiagonal() {
-      const vp = document.getElementById("mapViewport");
-      const el = document.getElementById("map");
+      const vp = document.getElementById("mapViewport"), el = document.getElementById("map");
       if (!vp || !el) return;
-      const w = vp.clientWidth || 390;
-      const h = vp.clientHeight || 430;
-      const diag = Math.ceil(Math.hypot(w, h)) + 48;
-      el.style.width = `${diag}px`;
-      el.style.height = `${diag}px`;
+      const w = vp.clientWidth || 390, h = vp.clientHeight || 600;
+      const diag = Math.ceil(Math.hypot(w, h)) + 56;
+      el.style.width = `${diag}px`; el.style.height = `${diag}px`;
       if (map) map.invalidateSize({ animate: false });
     }
-
     function syncHeadingBtn() {
-      const btn = document.getElementById("headingUpBtn");
-      const txt = document.getElementById("headingUpText");
-      if (!btn || !txt) return;
+      const btn = document.getElementById("headingUpBtn"), txt = document.getElementById("headingUpText");
       btn.classList.toggle("active", headingUp);
       txt.textContent = headingUp ? "正面向上" : "北面向上";
     }
-
     function applyMapRotation() {
-      const vp = document.getElementById("mapViewport");
-      const needle = document.getElementById("northNeedle");
-      if (!vp) return;
-      const shouldRotate = headingUp && isFinite(userHeading);
+      if (isDraggingMap) return; // never fight user's finger mid-drag!
+      const vp = document.getElementById("mapViewport"), needle = document.getElementById("northNeedle");
       let rot = 0;
-      if (shouldRotate) {
-        if (!hasSmoothHeading) {
-          smoothMapHeading = userHeading;
-          hasSmoothHeading = true;
-        } else {
-          smoothMapHeading += deltaAngle(smoothMapHeading, userHeading);
-        }
+      if (headingUp && isFinite(userHeading)) {
+        if (!hasSmoothHeading) { smoothMapHeading = userHeading; hasSmoothHeading = true; }
+        else smoothMapHeading += deltaAngle(smoothMapHeading, userHeading);
         rot = -smoothMapHeading;
       } else {
-        // Smoothly unwind back toward 0deg upright north-up
-        if (hasSmoothHeading) {
-          const back = deltaAngle(smoothMapHeading, 0);
-          smoothMapHeading = 0;
-          hasSmoothHeading = false;
-        }
-        rot = 0;
+        smoothMapHeading = 0; hasSmoothHeading = false; rot = 0;
       }
+      currentMapRotDeg = rot;
       vp.style.setProperty("--map-rot", `${rot.toFixed(1)}deg`);
       vp.style.setProperty("--map-counter-rot", `${(-rot).toFixed(1)}deg`);
       vp.classList.toggle("is-rotated", Math.abs(rot) > 1);
       if (needle) needle.style.transform = `rotate(${rot.toFixed(1)}deg)`;
       syncHeadingBtn();
     }
-
     function updateUserConeRotation() {
       if (userConeEl) {
-        if (isFinite(userHeading)) {
-          userConeEl.style.display = "block";
-          userConeEl.style.transform = `rotate(${userHeading}deg)`;
-        } else {
-          userConeEl.style.display = "none";
-        }
+        if (isFinite(userHeading)) { userConeEl.style.display = "block"; userConeEl.style.transform = `rotate(${userHeading}deg)`; }
+        else userConeEl.style.display = "none";
       }
       applyMapRotation();
     }
 
-    function updateUserMarker() {
-      userLayer.clearLayers();
-      userConeEl = null;
-      if (!gpsPos) return;
-      L.circle([gpsPos.lat, gpsPos.lon], {
-        radius: Math.min(gpsPos.acc || 20, 80),
-        color: "#0ea5e9", weight: 1, fillColor: "#0ea5e9", fillOpacity: 0.14
-      }).addTo(userLayer);
+    // ============ CUSTOM ROTATED PAN / PINCH / TAP CONTROLLER ============
+    function attachRotatedMapGestures() {
+      const vp = document.getElementById("mapViewport");
+      const activeTouches = new Map();
+      let panLast = null, movedPx = 0, startTime = 0, pinchState = null, mouseDown = false, isControlTarget = null;
+      let velX = 0, velY = 0, lastMoveT = 0, inertiaRaf = null;
 
-      const coneSvg = `
-        <svg viewBox="0 0 80 80" width="84" height="84" aria-hidden="true">
-          <defs>
-            <radialGradient id="coneGrad" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.65"/>
-              <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
-            </radialGradient>
-          </defs>
-          <path d="M40 40 L18 4 A42 42 0 0 1 62 4 Z" fill="url(#coneGrad)"/>
-        </svg>`;
+      function stopInertia() { if (inertiaRaf) { cancelAnimationFrame(inertiaRaf); inertiaRaf = null; } }
+      function isUiEl(target) {
+        return !!(target && target.closest(".nav-banner, .map-bl-controls, .map-br-controls, .leaflet-popup, .house-pin, .junc-pin, .confirm-backdrop"));
+      }
+      function startInertia() {
+        if (Math.hypot(velX, velY) < 0.08) return;
+        let lastT = performance.now();
+        function step(now) {
+          const dt = Math.min(32, now - lastT); lastT = now;
+          velX *= Math.pow(0.92, dt / 16);
+          velY *= Math.pow(0.92, dt / 16);
+          if (Math.hypot(velX, velY) < 0.04) { inertiaRaf = null; return; }
+          const md = screenDeltaToMapDelta(velX * dt, velY * dt);
+          map.panBy([-md.x, -md.y], { animate: false });
+          inertiaRaf = requestAnimationFrame(step);
+        }
+        inertiaRaf = requestAnimationFrame(step);
+      }
 
-      const ic = L.divIcon({
-        className: "",
-        html: `<div class="user-dot-wrap"><div class="user-cone" id="userHeadingCone" style="display:none;">${coneSvg}</div><div class="user-pulse"></div><div class="user-dot"></div></div>`,
-        iconSize: [22, 22], iconAnchor: [11, 11]
+      // Unified tap handler using EXACT rotated screen->map math
+      function handleMapTap(clientX, clientY) {
+        if (!network) return;
+        const pt = screenToMapPoint(clientX, clientY);
+        const ll = map.containerPointToLatLng(pt);
+        if (!inCheungChau(ll.lat, ll.lng)) { showToast("請點選長洲範圍內嘅位置"); return; }
+        const nearby = findNearbyDoor(ll.lat, ll.lng, 45);
+        const name = nearby ? nearby.replace(/^近 /, "") : "地圖位置";
+        openConfirmLocation({ name, lat: ll.lat, lon: ll.lng, isHouse: false }, `轉去「${name}」？`);
+      }
+
+      // Touch gestures (1-finger rotated pan + 2-finger pinch zoom)
+      vp.addEventListener("touchstart", (e) => {
+        stopInertia();
+        isControlTarget = isUiEl(e.target);
+        if (isControlTarget) return;
+        for (const t of e.changedTouches) activeTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+
+        if (activeTouches.size === 1) {
+          const t = e.touches[0];
+          panLast = { x: t.clientX, y: t.clientY };
+          movedPx = 0; startTime = performance.now(); lastMoveT = startTime; velX = 0; velY = 0;
+          pinchState = null;
+          isDraggingMap = true;
+          vp.classList.add("dragging");
+        } else if (activeTouches.size === 2) {
+          const pts = [...activeTouches.values()];
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          const midX = (pts[0].x + pts[1].x) / 2, midY = (pts[0].y + pts[1].y) / 2;
+          pinchState = { startDist: Math.max(10, dist), startZoom: map.getZoom(), midLatLng: map.containerPointToLatLng(screenToMapPoint(midX, midY)) };
+          movedPx = 999; // never trigger tap after pinch
+          if (followGps) { followGps = false; syncGpsUI(); }
+        }
+      }, { passive: true });
+
+      vp.addEventListener("touchmove", (e) => {
+        if (isControlTarget) return;
+        for (const t of e.changedTouches) {
+          if (activeTouches.has(t.identifier)) activeTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+        }
+        if (activeTouches.size === 2 && pinchState) {
+          e.preventDefault();
+          const pts = [...activeTouches.values()];
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          const scale = dist / pinchState.startDist;
+          const targetZ = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), pinchState.startZoom + Math.log2(scale)));
+          if (Math.abs(targetZ - map.getZoom()) > 0.04) {
+            map.setZoomAround(pinchState.midLatLng, targetZ, { animate: false });
+          }
+          return;
+        }
+        if (activeTouches.size === 1 && panLast) {
+          e.preventDefault();
+          const t = e.touches[0];
+          const dx = t.clientX - panLast.x, dy = t.clientY - panLast.y;
+          const now = performance.now();
+          const dt = Math.max(1, now - lastMoveT);
+          movedPx += Math.hypot(dx, dy);
+          velX = dx / dt; velY = dy / dt;
+          panLast = { x: t.clientX, y: t.clientY }; lastMoveT = now;
+          if (movedPx > 4 && followGps) { followGps = false; syncGpsUI(); }
+          const md = screenDeltaToMapDelta(dx, dy);
+          map.panBy([-md.x, -md.y], { animate: false });
+        }
+      }, { passive: false });
+
+      function endTouch(e) {
+        if (isControlTarget) {
+          if (e.touches.length === 0) isControlTarget = false;
+          return;
+        }
+        const wasSingle = activeTouches.size === 1 && !pinchState;
+        const lastX = panLast ? panLast.x : 0, lastY = panLast ? panLast.y : 0;
+        for (const t of e.changedTouches) activeTouches.delete(t.identifier);
+
+        if (activeTouches.size === 1) {
+          const rem = [...activeTouches.values()][0];
+          panLast = { x: rem.x, y: rem.y };
+          pinchState = null;
+          return;
+        }
+        if (activeTouches.size === 0) {
+          isDraggingMap = false;
+          vp.classList.remove("dragging");
+          panLast = null; pinchState = null;
+          if (wasSingle && movedPx <= 8 && (performance.now() - startTime) < 420) {
+            handleMapTap(lastX, lastY);
+          } else if (movedPx > 10) {
+            startInertia();
+          }
+          drawHouses();
+          applyMapRotation();
+        }
+      }
+      vp.addEventListener("touchend", endTouch, { passive: true });
+      vp.addEventListener("touchcancel", endTouch, { passive: true });
+
+      // Mouse drag & click (desktop)
+      vp.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || isUiEl(e.target)) return;
+        stopInertia();
+        mouseDown = true;
+        isDraggingMap = true;
+        vp.classList.add("dragging");
+        panLast = { x: e.clientX, y: e.clientY };
+        movedPx = 0; startTime = performance.now(); lastMoveT = startTime; velX = 0; velY = 0;
       });
-      L.marker([gpsPos.lat, gpsPos.lon], { icon: ic, zIndexOffset: 900 })
-        .bindPopup(`<strong>我目前位置</strong><br/>誤差約 ±${Math.round(gpsPos.acc || 0)} 米${isFinite(userHeading) ? `<br/>面向：${cardinalZH(userHeading)}（${Math.round(userHeading)}°）` : ""}`)
-        .addTo(userLayer);
+      window.addEventListener("mousemove", (e) => {
+        if (!mouseDown || !panLast) return;
+        const dx = e.clientX - panLast.x, dy = e.clientY - panLast.y;
+        const now = performance.now(), dt = Math.max(1, now - lastMoveT);
+        movedPx += Math.hypot(dx, dy);
+        velX = dx / dt; velY = dy / dt;
+        panLast = { x: e.clientX, y: e.clientY }; lastMoveT = now;
+        if (movedPx > 4 && followGps) { followGps = false; syncGpsUI(); }
+        const md = screenDeltaToMapDelta(dx, dy);
+        map.panBy([-md.x, -md.y], { animate: false });
+      });
+      window.addEventListener("mouseup", (e) => {
+        if (!mouseDown) return;
+        mouseDown = false; isDraggingMap = false;
+        vp.classList.remove("dragging");
+        const tapOk = movedPx <= 7 && (performance.now() - startTime) < 450 && !isUiEl(e.target);
+        panLast = null;
+        if (tapOk) handleMapTap(e.clientX, e.clientY);
+        else if (movedPx > 10) startInertia();
+        drawHouses();
+        applyMapRotation();
+      });
+    }
+
+    // ============ LIVE GPS + COMPASS ============
+    function updateUserMarker() {
+      userLayer.clearLayers(); userConeEl = null;
+      if (!gpsPos) return;
+      L.circle([gpsPos.lat, gpsPos.lon], { radius: Math.min(gpsPos.acc || 20, 80), color: "#0ea5e9", weight: 1, fillColor: "#0ea5e9", fillOpacity: 0.14, interactive: false }).addTo(userLayer);
+      const coneSvg = `<svg viewBox="0 0 80 80" width="84" height="84"><defs><radialGradient id="coneGrad" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.65"/><stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/></radialGradient></defs><path d="M40 40 L18 4 A42 42 0 0 1 62 4 Z" fill="url(#coneGrad)"/></svg>`;
+      L.marker([gpsPos.lat, gpsPos.lon], {
+        zIndexOffset: 900,
+        icon: L.divIcon({ className: "", html: `<div class="user-dot-wrap"><div class="user-cone" id="userHeadingCone" style="display:none;">${coneSvg}</div><div class="user-pulse"></div><div class="user-dot"></div></div>`, iconSize: [22, 22], iconAnchor: [11, 11] })
+      }).bindPopup(`<strong>我目前位置</strong><br/>誤差約 ±${Math.round(gpsPos.acc || 0)} 米`).addTo(userLayer);
       userConeEl = document.getElementById("userHeadingCone");
       updateUserConeRotation();
     }
-
-    let hasAbsoluteCompass = false;
-
     function handleOrientation(e) {
       let h = null;
-      if (typeof e.webkitCompassHeading === "number" && isFinite(e.webkitCompassHeading)) {
-        hasAbsoluteCompass = true;
-        h = e.webkitCompassHeading;
-      } else if (e.type === "deviceorientationabsolute" || e.absolute === true) {
-        if (typeof e.alpha === "number" && isFinite(e.alpha)) {
-          hasAbsoluteCompass = true;
-          h = (360 - e.alpha) % 360;
-        }
-      } else if (!hasAbsoluteCompass && typeof e.alpha === "number" && isFinite(e.alpha)) {
-        h = (360 - e.alpha) % 360;
-      }
-      if (h !== null && isFinite(h)) {
-        userHeading = ((h % 360) + 360) % 360;
-        updateUserConeRotation();
-      }
+      if (typeof e.webkitCompassHeading === "number" && isFinite(e.webkitCompassHeading)) { hasAbsoluteCompass = true; h = e.webkitCompassHeading; }
+      else if (e.type === "deviceorientationabsolute" || e.absolute === true) { if (typeof e.alpha === "number" && isFinite(e.alpha)) { hasAbsoluteCompass = true; h = (360 - e.alpha) % 360; } }
+      else if (!hasAbsoluteCompass && typeof e.alpha === "number" && isFinite(e.alpha)) h = (360 - e.alpha) % 360;
+      if (h !== null && isFinite(h)) { userHeading = ((h % 360) + 360) % 360; updateUserConeRotation(); }
     }
-
     async function enableCompass(fromUserGesture) {
       if (!("DeviceOrientationEvent" in window)) return false;
       if (typeof DeviceOrientationEvent.requestPermission === "function") {
-        if (!fromUserGesture) {
-          document.getElementById("arCompassBtn").style.display = "inline-flex";
-          return false;
-        }
+        if (!fromUserGesture) { document.getElementById("arCompassBtn").style.display = "inline-flex"; return false; }
         try {
           const res = await DeviceOrientationEvent.requestPermission();
-          if (res !== "granted") {
-            document.getElementById("arCompassBtn").style.display = "inline-flex";
-            return false;
-          }
+          if (res !== "granted") { document.getElementById("arCompassBtn").style.display = "inline-flex"; return false; }
           document.getElementById("arCompassBtn").style.display = "none";
-        } catch (err) {
-          document.getElementById("arCompassBtn").style.display = "inline-flex";
-          return false;
-        }
+        } catch (err) { document.getElementById("arCompassBtn").style.display = "inline-flex"; return false; }
       }
       if (!compassListening) {
         window.addEventListener("deviceorientationabsolute", handleOrientation, true);
@@ -1509,266 +1400,154 @@
       }
       return true;
     }
-
     function syncGpsUI() {
-      const pill = document.getElementById("gpsToggleBtn");
-      const txt = document.getElementById("gpsBtnText");
-      const fab = document.getElementById("fabLocateBtn");
-      const fBtn = document.getElementById("followBtn");
+      const pill = document.getElementById("gpsToggleBtn"), txt = document.getElementById("gpsBtnText");
+      const fab = document.getElementById("fabLocateBtn"), fBtn = document.getElementById("followBtn");
       const on = watchId !== null;
       pill.classList.toggle("active", on && followGps);
       pill.classList.toggle("off-follow", on && !followGps);
       fab.classList.toggle("active", on && followGps);
-      if (!on) {
-        txt.textContent = "我定位";
-        fBtn.textContent = "跟隨定位＋羅盤";
-      } else if (followGps) {
-        txt.textContent = "定位中";
-        fBtn.textContent = "正在跟隨定位";
-      } else {
-        txt.textContent = "回返我位置";
-        fBtn.textContent = "回返並跟隨我";
-      }
+      txt.textContent = !on ? "我定位" : (followGps ? "定位中" : "回我位");
+      fBtn.textContent = !on ? "跟隨定位＋羅盤" : (followGps ? "正在跟隨定位" : "回返並跟隨我");
     }
-
     function startGps(centerOnFix, isAuto) {
-      if (!navigator.geolocation) {
-        if (!isAuto) showToast("此裝置唔支援 GPS 定位");
-        return;
-      }
+      if (!navigator.geolocation) { if (!isAuto) showToast("此裝置唔支援 GPS"); return; }
       followGps = centerOnFix || !isAuto;
       syncGpsUI();
       const banner = document.getElementById("gpsBanner");
-
       if (watchId !== null) {
-        if (gpsPos && gpsPos.inCC && centerOnFix) {
-          map.setView([gpsPos.lat, gpsPos.lon], Math.max(map.getZoom(), 18), { animate: true });
-        }
+        if (gpsPos && gpsPos.inCC && centerOnFix) map.setView([gpsPos.lat, gpsPos.lon], Math.max(map.getZoom(), 18), { animate: true });
         return;
       }
-
       let firstFix = true;
       watchId = navigator.geolocation.watchPosition(
         (pos) => {
-          const lat = pos.coords.latitude;
-          const lon = pos.coords.longitude;
-          const acc = pos.coords.accuracy;
+          const lat = pos.coords.latitude, lon = pos.coords.longitude, acc = pos.coords.accuracy;
           if (typeof pos.coords.heading === "number" && isFinite(pos.coords.heading) && pos.coords.speed && pos.coords.speed > 0.6) {
-            userHeading = pos.coords.heading;
-            updateUserConeRotation();
+            userHeading = pos.coords.heading; updateUserConeRotation();
           }
           const inCC = inCheungChau(lat, lon);
           gpsPos = { lat, lon, acc, inCC };
-
           if (inCC) {
             updateUserMarker();
             startPt = { name: "我目前位置", lat, lon };
             banner.style.display = "block";
-            banner.textContent = `📍 已鎖定你位置（誤差約 ±${Math.round(acc)} 米）${isFinite(userHeading) ? `，羅盤面向${cardinalZH(userHeading)}方` : "，藍點會隨你行路自動移動"}。`;
+            banner.textContent = `📍 已鎖定位置（±${Math.round(acc)} 米）${isFinite(userHeading) ? `，面向${cardinalZH(userHeading)}` : ""}`;
             computeWalkRoute(false);
-            if (followGps || (firstFix && centerOnFix)) {
-              map.setView([lat, lon], Math.max(map.getZoom(), 18), { animate: true });
-            }
+            if (followGps || (firstFix && centerOnFix)) map.setView([lat, lon], Math.max(map.getZoom(), 18), { animate: true });
           } else {
             banner.style.display = "block";
-            banner.textContent = `ℹ️ 偵測到你目前唔喺長洲，暫以「長洲渡輪碼頭」示範逐個街口帶路；到長洲後會自動用你真實位置。`;
-            if (firstFix && !isAuto) showToast("目前唔喺長洲，已用碼頭起點示範");
+            banner.textContent = "目前唔喺長洲，暫用碼頭做起點示範。";
+            if (firstFix && !isAuto) showToast("目前唔喺長洲，暫用碼頭示範");
           }
-          firstFix = false;
-          syncGpsUI();
+          firstFix = false; syncGpsUI();
         },
         (err) => {
           stopGps();
-          if (isAuto) {
-            banner.style.display = "block";
-            banner.textContent = "💡 點右上角「我定位」允許位置權限，就會即時睇到自己喺邊同方向箭嘴。";
-            return;
-          }
-          const msg = err.code === 1
-            ? "未允許定位權限，請喺手機設定允許 Safari/Chrome 位置權限"
-            : "暫未能取得 GPS 訊號，請到空曠位置再試";
-          banner.style.display = "block";
-          banner.textContent = `⚠️ ${msg}`;
-          showToast(msg);
+          if (isAuto) { banner.style.display = "block"; banner.textContent = "點右上角「我定位」開啟 GPS 定位。"; return; }
+          const msg = err.code === 1 ? "未允許定位權限" : "暫未能取得 GPS 訊號";
+          banner.style.display = "block"; banner.textContent = `⚠️ ${msg}`; showToast(msg);
         },
         { enableHighAccuracy: true, maximumAge: 2500, timeout: 12000 }
       );
       syncGpsUI();
     }
-
     function stopGps() {
-      if (watchId !== null) {
-        navigator.geolocation.clearWatch(watchId);
-        watchId = null;
-      }
-      followGps = false;
-      syncGpsUI();
+      if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+      followGps = false; syncGpsUI();
     }
 
-    // ============ LIVE AR CAMERA ARROW OVERLAY ============
+    // ============ AR CAMERA OVERLAY ============
     async function openAr(stepIdx) {
-      if (!routeSteps.length) {
-        showToast("請先輸入目的地規劃路線");
-        return;
-      }
+      if (!routeSteps.length) return;
       activeStepIdx = Math.min(Math.max(0, typeof stepIdx === "number" ? stepIdx : activeStepIdx), routeSteps.length - 1);
       arOpen = true;
       document.getElementById("arModal").classList.add("open");
       enableCompass(true);
       if (watchId === null) startGps(false, true);
-
-      // Try starting rear camera
       const video = document.getElementById("arVideo");
       try {
         if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-          arStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: "environment" } },
-            audio: false
-          });
-          video.srcObject = arStream;
-          await video.play().catch(() => {});
-        } else {
-          document.getElementById("arSubStatus").textContent = "此瀏覽器未能開後鏡，仍可用羅盤箭嘴指路";
-        }
-      } catch (e) {
-        document.getElementById("arSubStatus").textContent = "未開到相機權限，已切換純箭嘴羅盤模式（亦可點下方開 Google 街景）";
-      }
-
-      const tick = () => {
-        if (!arOpen) return;
-        updateArUI();
-        arRaf = requestAnimationFrame(tick);
-      };
+          arStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+          video.srcObject = arStream; await video.play().catch(() => {});
+        } else document.getElementById("arSubStatus").textContent = "未能開後鏡，可用羅盤箭嘴指路";
+      } catch (e) { document.getElementById("arSubStatus").textContent = "未開相機權限，已用純羅盤模式"; }
+      const tick = () => { if (!arOpen) return; updateArUI(); arRaf = requestAnimationFrame(tick); };
       arRaf = requestAnimationFrame(tick);
     }
-
     function closeAr() {
       arOpen = false;
       if (arRaf) { cancelAnimationFrame(arRaf); arRaf = null; }
       document.getElementById("arModal").classList.remove("open");
-      if (arStream) {
-        arStream.getTracks().forEach(t => t.stop());
-        arStream = null;
-      }
+      if (arStream) { arStream.getTracks().forEach(t => t.stop()); arStream = null; }
       document.getElementById("arVideo").srcObject = null;
     }
-
     function updateArUI() {
       const step = routeSteps[Math.min(activeStepIdx, routeSteps.length - 1)];
       if (!step) return;
       const turnTotal = Math.max(1, routeSteps.filter(s => s.kind === "turn").length);
-      document.getElementById("arStepBadge").textContent =
-        step.kind === "start" ? "起點出發" : (step.kind === "arrive" ? "終點" : `路口 ${activeStepIdx} / ${turnTotal}`);
+      document.getElementById("arStepBadge").textContent = step.kind === "start" ? "出發" : (step.kind === "arrive" ? "終點" : `路口 ${activeStepIdx}/${turnTotal}`);
       document.getElementById("arInstruction").textContent = `${step.arrow} ${step.title}`;
-      document.getElementById("arLandmark").textContent =
-        `面向${cardinalZH(step.outBearing)}方（${Math.round(step.outBearing)}°）${step.nearby ? ` · ${step.nearby}` : ""}`;
+      document.getElementById("arLandmark").textContent = `面向${cardinalZH(step.outBearing)}方${step.nearby ? ` · ${step.nearby}` : ""}`;
       document.getElementById("arSvLink").href = streetViewUrl(step.lat, step.lon, step.outBearing);
-
-      const targetBearing = (gpsPos && gpsPos.inCC)
-        ? bearingDeg(gpsPos.lat, gpsPos.lon, step.lat, step.lon)
-        : step.outBearing;
-      const distText = (gpsPos && gpsPos.inCC)
-        ? `距離 ${fmtDist(distM(gpsPos.lat, gpsPos.lon, step.lat, step.lon))}`
-        : (step.segDist > 0 ? `呢段約 ${fmtDist(step.segDist)}` : "終點");
-
-      const svg = document.getElementById("arArrowSvg");
-      const circle = document.getElementById("arArrowCircle");
-      const dirText = document.getElementById("arDirText");
-      const path = svg.querySelector("path");
-
+      const targetBearing = (gpsPos && gpsPos.inCC) ? bearingDeg(gpsPos.lat, gpsPos.lon, step.lat, step.lon) : step.outBearing;
+      const distText = (gpsPos && gpsPos.inCC) ? fmtDist(distM(gpsPos.lat, gpsPos.lon, step.lat, step.lon)) : (step.segDist > 0 ? `約 ${fmtDist(step.segDist)}` : "終點");
+      const svg = document.getElementById("arArrowSvg"), circle = document.getElementById("arArrowCircle"), dirText = document.getElementById("arDirText"), path = svg.querySelector("path");
       if (isFinite(userHeading)) {
         document.getElementById("arCompassBtn").style.display = "none";
         const diff = deltaAngle(userHeading, targetBearing);
         svg.style.transform = `rotate(${diff}deg)`;
         const aligned = Math.abs(diff) <= 22;
-        circle.classList.toggle("aligned", aligned);
-        dirText.classList.toggle("aligned", aligned);
+        circle.classList.toggle("aligned", aligned); dirText.classList.toggle("aligned", aligned);
         path.setAttribute("fill", aligned ? "#4ade80" : "#38bdf8");
-        if (aligned) {
-          dirText.textContent = `就係呢個方向！${distText}`;
-        } else if (diff > 0) {
-          dirText.textContent = `向右轉約 ${Math.round(diff)}°`;
-        } else {
-          dirText.textContent = `向左轉約 ${Math.round(Math.abs(diff))}°`;
-        }
-        document.getElementById("arSubStatus").textContent = gpsPos && gpsPos.inCC
-          ? `實時 GPS + 羅盤指引（目標方向 ${cardinalZH(targetBearing)}）`
-          : `示範方向：面向${cardinalZH(targetBearing)}（開啟長洲 GPS 會自動計距離）`;
+        dirText.textContent = aligned ? `直行！${distText}` : (diff > 0 ? `右轉約 ${Math.round(diff)}°` : `左轉約 ${Math.round(Math.abs(diff))}°`);
       } else {
-        svg.style.transform = "rotate(0deg)";
-        circle.classList.remove("aligned");
-        dirText.classList.remove("aligned");
+        svg.style.transform = "rotate(0deg)"; circle.classList.remove("aligned"); dirText.classList.remove("aligned");
         path.setAttribute("fill", "#38bdf8");
-        dirText.textContent = `目標方向：${cardinalZH(targetBearing)}（${Math.round(targetBearing)}°）`;
-        document.getElementById("arSubStatus").textContent =
-          `尚未讀到手機羅盤，請點「啟用 iPhone 羅盤感應」或直接開 Google 街景 · ${distText}`;
+        dirText.textContent = `目標：${cardinalZH(targetBearing)}（${Math.round(targetBearing)}°）`;
       }
     }
 
     // ============ ADDRESS SEARCH ============
     let searchTimer = null;
-
     function buildStreetIndex() {
       const m = new Map();
       for (const e of network.edges) {
-        const nm = (e[6] || "").trim();
-        if (!nm) continue;
-        const [a1, o1] = network.nodes[e[0]];
-        const [a2, o2] = network.nodes[e[1]];
+        const nm = (e[6] || "").trim(); if (!nm) continue;
+        const [a1, o1] = network.nodes[e[0]], [a2, o2] = network.nodes[e[1]];
         const c = m.get(nm) || { sla: 0, slo: 0, n: 0 };
         c.sla += (a1 + a2) / 2; c.slo += (o1 + o2) / 2; c.n++;
         m.set(nm, c);
       }
       streetIndex = [...m.entries()].map(([name, v]) => ({ name, lat: v.sla / v.n, lon: v.slo / v.n }));
     }
-
     async function searchAddresses(qRaw) {
-      const q = qRaw.trim();
-      if (!q) return [];
-      const ql = q.replace(/\s+/g, "").toLowerCase();
-      const out = [];
-
+      const q = qRaw.trim(); if (!q) return [];
+      const ql = q.replace(/\s+/g, "").toLowerCase(), out = [];
       for (const h of housesData) {
         const s1 = `${h[3]}${h[2]}`.replace(/\s+/g, "").toLowerCase();
         const s2 = `${h[3]}${h[2]}號`.replace(/\s+/g, "").toLowerCase();
         const ex = (h[4] || "").replace(/\s+/g, "").toLowerCase();
         if (s1.includes(ql) || s2.includes(ql) || (ex && ex.includes(ql))) {
-          out.push({ name: houseDisplayName(h), sub: "長洲官方門牌（離線即時定位）", lat: h[0], lon: h[1], tag: h[2] ? "門牌" : "屋宇" });
+          out.push({ name: houseDisplayName(h), sub: "長洲官方門牌", lat: h[0], lon: h[1], tag: h[2] ? "門牌" : "屋宇" });
           if (out.length >= 6) break;
         }
       }
-
-      for (const p of QUICK_PLACES) {
-        if (p.name.toLowerCase().includes(q.toLowerCase()) && out.length < 8) {
-          out.push({ name: p.name, sub: "長洲熱門地點", lat: p.lat, lon: p.lon, tag: "地標" });
-        }
-      }
-      for (const st of streetIndex) {
-        if (st.name.toLowerCase().includes(q.toLowerCase()) && out.length < 8 && !out.some(o => o.name === st.name)) {
-          out.push({ name: st.name, sub: "長洲街道", lat: st.lat, lon: st.lon, tag: "街道" });
-        }
-      }
-
+      for (const p of QUICK_PLACES) if (p.name.toLowerCase().includes(q.toLowerCase()) && out.length < 8) out.push({ name: p.name, sub: "長洲地標", lat: p.lat, lon: p.lon, tag: "地標" });
+      for (const st of streetIndex) if (st.name.toLowerCase().includes(q.toLowerCase()) && out.length < 8 && !out.some(o => o.name === st.name)) out.push({ name: st.name, sub: "長洲街道", lat: st.lat, lon: st.lon, tag: "街道" });
       if (out.length < 5) {
         try {
-          const aq = q.includes("長洲") ? q : `長洲 ${q}`;
-          const resp = await fetch(`https://www.als.gov.hk/lookup?q=${encodeURIComponent(aq)}&n=6`, { headers: { Accept: "application/json" } });
+          const resp = await fetch(`https://www.als.gov.hk/lookup?q=${encodeURIComponent(q.includes("長洲") ? q : `長洲 ${q}`)}&n=6`, { headers: { Accept: "application/json" } });
           if (resp.ok) {
             const d = await resp.json();
             for (const it of (d.SuggestedAddress || [])) {
-              const pa = it.Address && it.Address.PremisesAddress;
-              if (!pa || !pa.GeospatialInformation) continue;
-              const lat = parseFloat(pa.GeospatialInformation.Latitude);
-              const lon = parseFloat(pa.GeospatialInformation.Longitude);
+              const pa = it.Address && it.Address.PremisesAddress; if (!pa || !pa.GeospatialInformation) continue;
+              const lat = parseFloat(pa.GeospatialInformation.Latitude), lon = parseFloat(pa.GeospatialInformation.Longitude);
               if (!isFinite(lat) || !isFinite(lon) || !inCheungChau(lat, lon)) continue;
-              const chi = pa.ChiPremisesAddress || {};
-              const st = chi.ChiStreet || {};
-              const bldg = chi.BuildingName || "";
+              const chi = pa.ChiPremisesAddress || {}, st = chi.ChiStreet || {}, bldg = chi.BuildingName || "";
               const stFull = (st.StreetName || "") + (st.BuildingNoFrom ? `${st.BuildingNoFrom}號` : "");
               const title = bldg || stFull || q;
-              if (!out.some(o => o.name === title && distM(o.lat, o.lon, lat, lon) < 20)) {
-                out.push({ name: title, sub: bldg && stFull ? `長洲 · ${stFull}` : "長洲地址", lat, lon, tag: "門牌" });
-              }
+              if (!out.some(o => o.name === title && distM(o.lat, o.lon, lat, lon) < 20)) out.push({ name: title, sub: stFull || "長洲地址", lat, lon, tag: "門牌" });
             }
           }
         } catch (e) {}
@@ -1776,148 +1555,130 @@
       return out.slice(0, 8);
     }
 
-    const inputEl = document.getElementById("addrInput");
-    const clearBtn = document.getElementById("clearBtn");
-    const suggestEl = document.getElementById("suggestList");
-    const goBtn = document.getElementById("goBtn");
-
-    function updateClear() {
-      clearBtn.style.display = inputEl.value.trim() ? "flex" : "none";
-    }
-
+    const inputEl = document.getElementById("addrInput"), clearBtn = document.getElementById("clearBtn"), suggestEl = document.getElementById("suggestList"), goBtn = document.getElementById("goBtn");
+    function updateClear() { clearBtn.style.display = inputEl.value.trim() ? "flex" : "none"; }
     function setDestination(pt, fit) {
       suggestEl.style.display = "none";
-      inputEl.value = pt.name;
-      updateClear();
+      inputEl.value = pt.name; updateClear();
       manualStepLock = false;
       destPt = { name: pt.name, lat: pt.lat, lon: pt.lon };
       computeWalkRoute(fit);
-      showToast(`已規劃 ${Math.max(1, routeSteps.length - 1)} 個路口步行往「${pt.name}」`);
+      showToast(`已改往「${pt.name}」`);
     }
-
     function renderSuggest(items) {
       if (!items.length) { suggestEl.style.display = "none"; return; }
-      suggestEl.innerHTML = items.map((it, i) => `
-        <button type="button" class="suggest-item" data-idx="${i}">
-          <div class="suggest-title"><span>${esc(it.name)}</span><span class="suggest-tag">${esc(it.tag)}</span></div>
-          <div class="suggest-sub">${esc(it.sub)}</div>
-        </button>
-      `).join("");
+      suggestEl.innerHTML = items.map((it, i) => `<button type="button" class="suggest-item" data-idx="${i}"><div class="suggest-title"><span>${esc(it.name)}</span><span class="suggest-tag">${esc(it.tag)}</span></div><div class="suggest-sub">${esc(it.sub)}</div></button>`).join("");
       suggestEl.style.display = "block";
-      suggestEl.querySelectorAll("[data-idx]").forEach(b => {
-        b.addEventListener("click", () => setDestination(items[Number(b.dataset.idx)], true));
-      });
+      suggestEl.querySelectorAll("[data-idx]").forEach(b => b.addEventListener("click", () => setDestination(items[Number(b.dataset.idx)], true)));
     }
-
     inputEl.addEventListener("input", () => {
-      updateClear();
-      if (searchTimer) clearTimeout(searchTimer);
-      const q = inputEl.value.trim();
-      if (!q) { suggestEl.style.display = "none"; return; }
+      updateClear(); if (searchTimer) clearTimeout(searchTimer);
+      const q = inputEl.value.trim(); if (!q) { suggestEl.style.display = "none"; return; }
       searchTimer = setTimeout(async () => renderSuggest(await searchAddresses(q)), 160);
     });
-    clearBtn.addEventListener("click", () => {
-      inputEl.value = ""; updateClear(); suggestEl.style.display = "none"; inputEl.focus();
-    });
-
+    clearBtn.addEventListener("click", () => { inputEl.value = ""; updateClear(); suggestEl.style.display = "none"; inputEl.focus(); });
     async function submitSearch() {
-      const q = inputEl.value.trim();
-      suggestEl.style.display = "none";
-      if (!q) { showToast("請先輸入長洲門牌、街名或屋名"); inputEl.focus(); return; }
-      goBtn.disabled = true; goBtn.textContent = "搵緊…";
+      const q = inputEl.value.trim(); suggestEl.style.display = "none";
+      if (!q) { showToast("請輸入長洲門牌或街名"); inputEl.focus(); return; }
+      goBtn.disabled = true; goBtn.textContent = "…";
       try {
         const hits = await searchAddresses(q);
-        if (!hits.length) showToast("長洲搵唔到呢個地址，試下簡短街名或門牌");
+        if (!hits.length) showToast("搵唔到呢個地址，試下簡短街名");
         else setDestination(hits[0], true);
-      } finally {
-        goBtn.disabled = false; goBtn.textContent = "帶我行";
-      }
+      } finally { goBtn.disabled = false; goBtn.textContent = "去"; }
     }
     goBtn.addEventListener("click", submitSearch);
     inputEl.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); submitSearch(); } });
     document.addEventListener("click", e => { if (!e.target.closest("#searchBox")) suggestEl.style.display = "none"; });
 
-    // ============ INIT MAP & EVENTS ============
+    function syncDrawerBtn() {
+      const exp = document.getElementById("sidePanel").classList.contains("expanded");
+      document.getElementById("toggleDrawerBtn").textContent = exp ? "收起 ▾" : "詳情 ▴";
+    }
+
+    // ============ INIT ============
     function initMap() {
       sizeMapToDiagonal();
-      map = L.map("map", { zoomControl: false, attributionControl: false, maxZoom: 20 }).setView([22.2082, 114.0294], 16);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxNativeZoom: 19, maxZoom: 20
-      }).addTo(map);
+      map = L.map("map", {
+        zoomControl: false,
+        attributionControl: false,
+        dragging: false,          // Replaced with exact rotation-aware pan/pinch/tap controller!
+        tap: false,
+        doubleClickZoom: false,
+        scrollWheelZoom: true,
+        zoomSnap: 0.25,
+        zoomDelta: 1,
+        maxZoom: 20,
+        minZoom: 13
+      }).setView([22.2082, 114.0294], 16);
+
+      // Fix Leaflet's rotated getBoundingClientRect() math so wheel-zoom & popups align 100%!
+      map.mouseEventToContainerPoint = function (e) {
+        return screenToMapPoint(e.clientX, e.clientY);
+      };
+
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxNativeZoom: 19, maxZoom: 20 }).addTo(map);
       houseLayer = L.layerGroup().addTo(map);
       routeLayer = L.layerGroup().addTo(map);
       juncLayer = L.layerGroup().addTo(map);
       pinLayer = L.layerGroup().addTo(map);
+      previewLayer = L.layerGroup().addTo(map);
       userLayer = L.layerGroup().addTo(map);
 
-      window.addEventListener("resize", () => {
-        sizeMapToDiagonal();
-        drawHouses();
-      });
-
+      attachRotatedMapGestures();
+      window.addEventListener("resize", () => { sizeMapToDiagonal(); drawHouses(); });
       map.on("moveend zoomend", drawHouses);
-      map.on("dragstart", () => {
-        if (followGps) {
-          followGps = false;
-          syncGpsUI();
-        }
-      });
-
-      map.on("click", (evt) => {
-        if (!network) return;
-        const { lat, lng } = evt.latlng;
-        if (!inCheungChau(lat, lng)) {
-          showToast("請點選長洲範圍內嘅位置");
-          return;
-        }
-        setDestination({ name: `地圖位置 (${lat.toFixed(4)}, ${lng.toFixed(4)})`, lat, lon: lng }, false);
-      });
     }
 
-    document.getElementById("zoomInBtn").addEventListener("click", () => { if (map) map.zoomIn(); });
-    document.getElementById("zoomOutBtn").addEventListener("click", () => { if (map) map.zoomOut(); });
+    // Confirm location modal events
+    document.getElementById("confirmCancelBtn").addEventListener("click", () => {
+      closeConfirmLocation();
+      showToast("已取消，維持原本路線");
+    });
+    document.getElementById("confirmOkBtn").addEventListener("click", () => {
+      if (!pendingTarget) return;
+      const pt = pendingTarget;
+      closeConfirmLocation();
+      setDestination(pt, false);
+    });
+    document.getElementById("confirmModal").addEventListener("click", (e) => {
+      if (e.target.id === "confirmModal") closeConfirmLocation();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && pendingTarget) closeConfirmLocation();
+    });
 
+    document.getElementById("toggleDrawerBtn").addEventListener("click", () => {
+      document.getElementById("sidePanel").classList.toggle("expanded");
+      syncDrawerBtn();
+      setTimeout(() => sizeMapToDiagonal(), 60);
+    });
+    document.getElementById("zoomInBtn").addEventListener("click", () => map && map.zoomIn());
+    document.getElementById("zoomOutBtn").addEventListener("click", () => map && map.zoomOut());
+    document.getElementById("zoomHousesBtn").addEventListener("click", () => {
+      showHouses = true;
+      document.getElementById("sidePanel").classList.remove("expanded"); syncDrawerBtn();
+      map.setView(map.getCenter(), Math.max(18, map.getZoom()), { animate: true });
+      drawHouses();
+    });
     document.getElementById("headingUpBtn").addEventListener("click", () => {
       headingUp = !headingUp;
-      if (headingUp) {
-        enableCompass(true);
-        applyMapRotation();
-        showToast(isFinite(userHeading) ? "已切換為正面向上（跟住你面向轉）" : "已開啟正面向上（請允許羅盤或開始行路）");
-      } else {
-        applyMapRotation();
-        showToast("已切換為北面向上（傳統地圖）");
-      }
+      if (headingUp) enableCompass(true);
+      applyMapRotation();
+      showToast(headingUp ? "已開正面向上" : "已切回北面向上");
     });
-
     document.getElementById("gpsToggleBtn").addEventListener("click", () => {
       enableCompass(true);
-      if (watchId !== null && followGps) {
-        stopGps();
-        showToast("已關閉實時定位跟隨");
-      } else {
-        headingUp = true;
-        startGps(true, false);
-        applyMapRotation();
-        showToast("已鎖定你位置，地圖正面向上");
-      }
+      if (watchId !== null && followGps) { stopGps(); showToast("已關閉定位跟隨"); }
+      else { headingUp = true; startGps(true, false); applyMapRotation(); }
     });
-
     document.getElementById("fabLocateBtn").addEventListener("click", () => {
-      enableCompass(true);
-      manualStepLock = false;
-      headingUp = true;
-      startGps(true, false);
-      applyMapRotation();
+      enableCompass(true); manualStepLock = false; headingUp = true; startGps(true, false); applyMapRotation();
     });
-
     document.getElementById("followBtn").addEventListener("click", () => {
-      enableCompass(true);
-      manualStepLock = false;
-      headingUp = true;
-      startGps(true, false);
-      applyMapRotation();
+      enableCompass(true); manualStepLock = false; headingUp = true; startGps(true, false); applyMapRotation();
+      document.getElementById("sidePanel").classList.remove("expanded"); syncDrawerBtn();
     });
-
     document.getElementById("fabArBtn").addEventListener("click", () => openAr(activeStepIdx));
     document.getElementById("openArBtn").addEventListener("click", () => openAr(activeStepIdx));
     document.getElementById("navBannerAr").addEventListener("click", () => openAr(activeStepIdx));
@@ -1927,61 +1688,35 @@
       if (!routeSteps.length) return;
       activeStepIdx = (activeStepIdx + 1) % routeSteps.length;
       manualStepLock = true;
-      updateNavBanner();
-      drawJunctionPins();
-      renderStepsList();
-      updateArUI();
+      updateNavBanner(); drawJunctionPins(); renderStepsList(); updateArUI();
     });
-
-    document.getElementById("fabZoomHouseBtn").addEventListener("click", () => {
-      showHouses = true;
-      document.getElementById("toggleHousesBtn").classList.add("active-amber");
-      document.getElementById("toggleHousesBtn").textContent = "門牌號碼：開";
-      map.setView(map.getCenter(), Math.max(18, map.getZoom()), { animate: true });
-      drawHouses();
-    });
-
-    document.getElementById("toggleHousesBtn").addEventListener("click", (e) => {
+    document.getElementById("toggleHousesBtn").addEventListener("click", () => {
       showHouses = !showHouses;
-      e.currentTarget.classList.toggle("active-amber", showHouses);
-      e.currentTarget.textContent = showHouses ? "門牌號碼：開" : "門牌號碼：關";
-      if (showHouses && map.getZoom() < 17) {
-        map.setZoom(18, { animate: true });
-      } else {
-        drawHouses();
-      }
+      if (showHouses && map.getZoom() < 18) map.setZoom(18, { animate: true });
+      else drawHouses();
     });
 
-    // Quick chips
     const qBox = document.getElementById("quickChips");
     qBox.innerHTML = QUICK_PLACES.map((p, i) => `<button type="button" class="chip" data-qi="${i}">${esc(p.name)}</button>`).join("");
-    qBox.querySelectorAll("[data-qi]").forEach(btn => {
-      btn.addEventListener("click", () => setDestination(QUICK_PLACES[Number(btn.dataset.qi)], true));
-    });
+    qBox.querySelectorAll("[data-qi]").forEach(btn => btn.addEventListener("click", () => {
+      setDestination(QUICK_PLACES[Number(btn.dataset.qi)], true);
+      document.getElementById("sidePanel").classList.remove("expanded"); syncDrawerBtn();
+    }));
 
     async function boot() {
       initMap();
       try {
         const [nResp, hResp] = await Promise.all([fetch("./network.json"), fetch("./houses.json")]);
         network = await nResp.json();
-        if (hResp.ok) {
-          const hj = await hResp.json();
-          housesData = Array.isArray(hj.houses) ? hj.houses : [];
-        }
+        if (hResp.ok) { const hj = await hResp.json(); housesData = Array.isArray(hj.houses) ? hj.houses : []; }
         buildStreetIndex();
         adj = Array.from({ length: network.nodes.length }, () => []);
-        network.edges.forEach((e, idx) => {
-          adj[e[0]].push({ to: e[1], edgeIdx: idx });
-          adj[e[1]].push({ to: e[0], edgeIdx: idx });
-        });
+        network.edges.forEach((e, idx) => { adj[e[0]].push({ to: e[1], edgeIdx: idx }); adj[e[1]].push({ to: e[0], edgeIdx: idx }); });
         computeWalkRoute(true);
         drawHouses();
-        // Auto-attempt live GPS + passive compass so walking users immediately see where they are
         enableCompass(false);
         startGps(false, true);
-      } catch (e) {
-        showToast("載入長洲地圖數據失敗，請重新整理");
-      }
+      } catch (e) { showToast("載入長洲地圖數據失敗"); }
     }
 
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {

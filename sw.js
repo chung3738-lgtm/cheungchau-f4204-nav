@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cc-walk-nav-v10';
+const CACHE_NAME = 'cc-walk-nav-v11';
 const ASSETS = [
   './',
   './index.html',
